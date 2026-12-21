@@ -28,6 +28,8 @@ def test_markdown_report_contains_summary_and_scenarios() -> None:
     assert "| memory-recall |  | memory | PASS |" in markdown
     assert f"**Run ID:** {report['run_id']}" in markdown
     assert "**Adapters:** source -> target" in markdown
+    assert "**Duration:**" in markdown
+    assert "**Latency p95:**" in markdown
 
 
 def test_console_report_contains_run_id() -> None:

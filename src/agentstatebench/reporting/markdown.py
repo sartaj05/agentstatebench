@@ -19,6 +19,9 @@ def render_markdown(report: dict[str, Any]) -> str:
         f"**Adapters:** {report.get('adapters', {}).get('source', 'source')} -> "
         f"{report.get('adapters', {}).get('target', 'target')}",
         f"**Results:** {summary.get('passed', 0)}/{summary.get('total', 0)} passed",
+        f"**Duration:** {report.get('duration_ms', 0):g}ms",
+        f"**Latency p95:** source={report.get('metrics', {}).get('source_p95_latency_ms', 0):g}ms; "
+        f"target={report.get('metrics', {}).get('target_p95_latency_ms', 0):g}ms",
         "",
         "## Categories",
         "",
