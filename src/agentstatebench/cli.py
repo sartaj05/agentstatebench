@@ -12,6 +12,7 @@ from .adapters.factory import build_adapter
 from .config import load_config, select_scenarios, write_default_config
 from .models import TestCategory
 from .reporting.console import render_text
+from .reporting.history import list_history, load_history, save_history
 from .reporting.html import render_html
 from .reporting.json import read_json_report, write_json_report
 from .runner import BenchmarkRunner
@@ -45,11 +46,19 @@ def _parser() -> argparse.ArgumentParser:
         default=[],
         help="run a scenario by id; repeat for multiple ids",
     )
+    test_parser.add_argument(
+        "--history",
+        help="also archive the report in this directory",
+    )
 
     report_parser = subparsers.add_parser("report", help="render a saved benchmark report")
     report_parser.add_argument("path", nargs="?", default="reports/benchmark.json")
     report_parser.add_argument("--format", choices=("text", "json", "html"), default="text")
     report_parser.add_argument("--output", help="write HTML to this path when format=html")
+
+    history_parser = subparsers.add_parser("history", help="list archived benchmark reports")
+    history_parser.add_argument("path", nargs="?", default="reports/history")
+    history_parser.add_argument("--limit", type=int, default=10)
 
     return parser
 
@@ -87,6 +96,9 @@ def _test(args: argparse.Namespace) -> int:
     output_path = write_json_report(report, args.output)
     print(render_text(report.to_dict()))
     print(f"\nSaved JSON report: {output_path}")
+    if args.history:
+        history_path = save_history(report, args.history)
+        print(f"Archived report: {history_path}")
     return 0 if report.passed else 1
 
 
@@ -104,9 +116,33 @@ def _report(args: argparse.Namespace) -> int:
     return 0
 
 
+def _history(args: argparse.Namespace) -> int:
+    if args.limit < 1:
+        raise ValueError("history --limit must be at least 1")
+    paths = list_history(args.path)[: args.limit]
+    if not paths:
+        print(f"No benchmark history found in {args.path}")
+        return 0
+    for path in paths:
+        report = load_history(path)
+        summary = report.get("summary", {})
+        print(
+            f"{path.name}: {str(report.get('status', 'unknown')).upper()} "
+            f"{summary.get('passed', 0)}/{summary.get('total', 0)} "
+            f"{report.get('project', 'Unknown')}"
+        )
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     args = _parser().parse_args(argv)
-    handlers = {"init": _init, "config": _config, "test": _test, "report": _report}
+    handlers = {
+        "init": _init,
+        "config": _config,
+        "test": _test,
+        "report": _report,
+        "history": _history,
+    }
     try:
         return handlers[args.command](args)
     except (FileExistsError, FileNotFoundError, ValueError, json.JSONDecodeError) as exc:

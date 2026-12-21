@@ -13,6 +13,8 @@ AgentStateBench separates benchmark orchestration from agent-specific integratio
 
 Reports include `schema_version` and the logical source/target adapter names so consumers can validate and route results without inspecting configuration files.
 
+The optional history writer stores each JSON report as an immutable timestamped file. `agentstatebench history` lists those files for lightweight local trend inspection.
+
 ## Adapter contract
 
 An adapter implements four operations:
