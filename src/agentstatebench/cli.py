@@ -117,6 +117,11 @@ def _parser() -> argparse.ArgumentParser:
         action="store_true",
         help="restore each adapter to its post-migration state before every scenario",
     )
+    test_parser.add_argument(
+        "--quiet",
+        action="store_true",
+        help="suppress normal benchmark and quality-gate output",
+    )
 
     report_parser = subparsers.add_parser("report", help="render a saved benchmark report")
     report_parser.add_argument("path", nargs="?", default="reports/benchmark.json")
@@ -276,15 +281,17 @@ def _test(args: argparse.Namespace) -> int:
         args.output,
         redact_memory_keys=redact_memory_keys,
     )
-    print(render_text(report.to_dict(redact_memory_keys=redact_memory_keys)))
-    print(f"\nSaved JSON report: {output_path}")
+    if not args.quiet:
+        print(render_text(report.to_dict(redact_memory_keys=redact_memory_keys)))
+        print(f"\nSaved JSON report: {output_path}")
     if args.history:
         history_path = save_history(
             report,
             args.history,
             redact_memory_keys=redact_memory_keys,
         )
-        print(f"Archived report: {history_path}")
+        if not args.quiet:
+            print(f"Archived report: {history_path}")
     gate_passed, gate_reasons = evaluate_quality_gate(
         report,
         min_pass_rate=args.min_pass_rate,
@@ -292,9 +299,10 @@ def _test(args: argparse.Namespace) -> int:
         fail_on_warning=args.fail_on_warning,
     )
     if args.min_pass_rate is not None or args.max_failures is not None or args.fail_on_warning:
-        print(f"\nQuality gate: {'PASSED' if gate_passed else 'FAILED'}")
-        for reason in gate_reasons:
-            print(f"  - {reason}")
+        if not args.quiet:
+            print(f"\nQuality gate: {'PASSED' if gate_passed else 'FAILED'}")
+            for reason in gate_reasons:
+                print(f"  - {reason}")
     return 0 if report.passed and gate_passed else 1
 
 
