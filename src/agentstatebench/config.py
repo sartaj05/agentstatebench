@@ -68,6 +68,15 @@ class BenchmarkConfig:
             adapter_type = adapter.get("type", "mock")
             if not isinstance(adapter_type, str) or not adapter_type.strip():
                 raise ValueError(f"Config adapter '{label}' type must be a non-empty string")
+            memory_config = adapter.get("memory", {})
+            if not isinstance(memory_config, dict):
+                raise ValueError(f"Config adapter '{label}' memory must be an object")
+            for field_name in ("backend", "namespace", "path"):
+                value = memory_config.get(field_name)
+                if value is not None and (not isinstance(value, str) or not value.strip()):
+                    raise ValueError(
+                        f"Config adapter '{label}' memory.{field_name} must be a non-empty string"
+                    )
         if not isinstance(scenarios, list) or not scenarios:
             raise ValueError("Config field 'scenarios' must be a non-empty array")
 
