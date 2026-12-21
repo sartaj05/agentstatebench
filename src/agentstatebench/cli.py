@@ -124,7 +124,7 @@ def _parser() -> argparse.ArgumentParser:
     )
     test_parser.add_argument(
         "--format",
-        choices=("text", "json"),
+        choices=("text", "json", "jsonl"),
         default="text",
         help="format for normal command output",
     )
@@ -291,6 +291,9 @@ def _test(args: argparse.Namespace) -> int:
         report_data = report.to_dict(redact_memory_keys=redact_memory_keys)
         if args.format == "json":
             print(json.dumps(report_data, indent=2))
+        elif args.format == "jsonl":
+            for record in records_from_dict(report_data):
+                print(json.dumps(record, separators=(",", ":")))
         else:
             print(render_text(report_data))
             print(f"\nSaved JSON report: {output_path}")
