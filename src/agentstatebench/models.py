@@ -165,6 +165,7 @@ class BenchmarkReport:
     source_adapter: str = "source"
     target_adapter: str = "target"
     metrics: dict[str, float | int] = field(default_factory=dict)
+    migration: dict[str, Any] = field(default_factory=dict)
 
     @classmethod
     def start_timestamp(cls) -> str:
@@ -200,6 +201,7 @@ class BenchmarkReport:
             "started_at": self.started_at,
             "finished_at": self.finished_at,
             "migration_components": list(self.migration_components),
+            "migration": dict(self.migration),
             "summary": self.summary(),
             "metrics": dict(self.metrics),
             "comparisons": [comparison.to_dict() for comparison in self.comparisons],

@@ -8,6 +8,8 @@ from typing import Callable
 from .comparison import compare_observations
 from .models import AgentObservation, BenchmarkReport, Scenario, ScenarioComparison, StateSnapshot
 
+_STATE_COMPONENTS = ("memories", "permissions", "tools")
+
 
 def _safe_state(adapter) -> StateSnapshot:
     try:
@@ -46,6 +48,28 @@ def _aggregate_metrics(comparisons: list[ScenarioComparison]) -> dict[str, float
     }
 
 
+def _migration_summary(
+    source_state: StateSnapshot,
+    target_state: StateSnapshot,
+    components: tuple[str, ...],
+    *,
+    applied: bool,
+    dry_run: bool,
+) -> dict[str, object]:
+    source_values = source_state.to_dict()
+    target_values = target_state.to_dict()
+    changes = {
+        component: source_values[component] != target_values[component] for component in components
+    }
+    return {
+        "components": list(components),
+        "applied": applied,
+        "dry_run": dry_run,
+        "changed_components": [component for component, changed in changes.items() if changed],
+        "changes": changes,
+    }
+
+
 class BenchmarkRunner:
     """Execute the same scenarios against a source and target adapter."""
 
@@ -58,6 +82,8 @@ class BenchmarkRunner:
         project: str = "AgentStateBench benchmark",
         migration_components: tuple[str, ...] = ("memories",),
         on_scenario: Callable[[Scenario, ScenarioComparison], None] | None = None,
+        apply_migration: bool = True,
+        dry_run: bool = False,
     ) -> None:
         self.source = source
         self.target = target
@@ -65,10 +91,21 @@ class BenchmarkRunner:
         self.project = project
         self.migration_components = migration_components
         self.on_scenario = on_scenario
+        self.apply_migration = apply_migration
+        self.dry_run = dry_run
 
     def run(self) -> BenchmarkReport:
         started_at = datetime.now(timezone.utc).isoformat()
-        self.target.import_state(self.source.export_state(), self.migration_components)
+        unknown_components = set(self.migration_components) - set(_STATE_COMPONENTS)
+        if unknown_components:
+            raise ValueError(
+                f"Unsupported state component(s): {', '.join(sorted(unknown_components))}"
+            )
+        source_state = self.source.export_state()
+        target_before = self.target.export_state()
+        should_apply = self.apply_migration and not self.dry_run
+        if should_apply:
+            self.target.import_state(source_state, self.migration_components)
 
         comparisons: list[ScenarioComparison] = []
         for scenario in self.scenarios:
@@ -88,6 +125,13 @@ class BenchmarkRunner:
             source_adapter=self.source.name,
             target_adapter=self.target.name,
             metrics=_aggregate_metrics(comparisons),
+            migration=_migration_summary(
+                source_state,
+                target_before,
+                self.migration_components,
+                applied=should_apply,
+                dry_run=self.dry_run,
+            ),
         )
 
 

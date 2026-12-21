@@ -70,6 +70,11 @@ def _parser() -> argparse.ArgumentParser:
         type=int,
         help="fail if more than this number of scenarios fail",
     )
+    test_parser.add_argument(
+        "--dry-run-migration",
+        action="store_true",
+        help="report state changes without importing state into the target",
+    )
 
     report_parser = subparsers.add_parser("report", help="render a saved benchmark report")
     report_parser.add_argument("path", nargs="?", default="reports/benchmark.json")
@@ -117,6 +122,8 @@ def _test(args: argparse.Namespace) -> int:
         scenarios,
         project=config.project,
         migration_components=config.migration_components,
+        apply_migration=not args.dry_run_migration,
+        dry_run=args.dry_run_migration,
     ).run()
     output_path = write_json_report(report, args.output)
     print(render_text(report.to_dict()))
