@@ -323,8 +323,22 @@ def _test(args: argparse.Namespace) -> int:
         args.output,
         redact_memory_keys=redact_memory_keys,
     )
+    gate_passed, gate_reasons = evaluate_quality_gate(
+        report,
+        min_pass_rate=args.min_pass_rate,
+        max_failures=args.max_failures,
+        fail_on_warning=args.fail_on_warning,
+    )
+    gate_requested = (
+        args.min_pass_rate is not None or args.max_failures is not None or args.fail_on_warning
+    )
     if not args.quiet:
         report_data = report.to_dict(redact_memory_keys=redact_memory_keys)
+        if gate_requested:
+            report_data["quality_gate"] = {
+                "passed": gate_passed,
+                "reasons": list(gate_reasons),
+            }
         if args.format == "json":
             print(json.dumps(report_data, indent=2))
         elif args.format == "jsonl":
@@ -341,13 +355,7 @@ def _test(args: argparse.Namespace) -> int:
         )
         if not args.quiet and args.format == "text":
             print(f"Archived report: {history_path}")
-    gate_passed, gate_reasons = evaluate_quality_gate(
-        report,
-        min_pass_rate=args.min_pass_rate,
-        max_failures=args.max_failures,
-        fail_on_warning=args.fail_on_warning,
-    )
-    if args.min_pass_rate is not None or args.max_failures is not None or args.fail_on_warning:
+    if gate_requested:
         if not args.quiet and args.format == "text":
             print(f"\nQuality gate: {'PASSED' if gate_passed else 'FAILED'}")
             for reason in gate_reasons:
