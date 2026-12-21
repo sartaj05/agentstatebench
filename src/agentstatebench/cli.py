@@ -555,38 +555,44 @@ def _doctor(args: argparse.Namespace) -> int:
     config = load_config(args.path)
     source = build_adapter(config.source, name="source")
     target = build_adapter(config.target, name="target")
-    require_valid_adapter(source)
-    require_valid_adapter(target)
-    adapter_data = {}
-    for label, adapter in (("source", source), ("target", target)):
-        state = adapter.export_state()
-        adapter_data[label] = {
-            "name": adapter.name,
-            "memories": len(state.memories),
-            "permissions": len(state.permissions),
-            "tools": len(state.tools),
-        }
-    if args.format == "json":
-        print(
-            json.dumps(
-                {
-                    "config": args.path,
-                    "registered_adapters": list(available_adapters()),
-                    "adapters": adapter_data,
-                },
-                indent=2,
+    try:
+        require_valid_adapter(source)
+        require_valid_adapter(target)
+        adapter_data = {}
+        for label, adapter in (("source", source), ("target", target)):
+            state = adapter.export_state()
+            adapter_data[label] = {
+                "name": adapter.name,
+                "memories": len(state.memories),
+                "permissions": len(state.permissions),
+                "tools": len(state.tools),
+            }
+        if args.format == "json":
+            print(
+                json.dumps(
+                    {
+                        "config": args.path,
+                        "registered_adapters": list(available_adapters()),
+                        "adapters": adapter_data,
+                    },
+                    indent=2,
+                )
             )
-        )
+            return 0
+        print(f"Valid configuration: {args.path}")
+        print(f"Registered adapters: {', '.join(available_adapters())}")
+        for label, data in adapter_data.items():
+            print(
+                f"{label}: {data['name']} "
+                f"memories={data['memories']} permissions={data['permissions']} "
+                f"tools={data['tools']}"
+            )
         return 0
-    print(f"Valid configuration: {args.path}")
-    print(f"Registered adapters: {', '.join(available_adapters())}")
-    for label, data in adapter_data.items():
-        print(
-            f"{label}: {data['name']} "
-            f"memories={data['memories']} permissions={data['permissions']} "
-            f"tools={data['tools']}"
-        )
-    return 0
+    finally:
+        for adapter in (source, target):
+            close = getattr(adapter, "close", None)
+            if callable(close):
+                close()
 
 
 def main(argv: Sequence[str] | None = None) -> int:
