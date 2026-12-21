@@ -220,6 +220,7 @@ def _parser() -> argparse.ArgumentParser:
     state_parser.add_argument("path", nargs="?", default="agentstatebench.json")
     state_parser.add_argument("--adapter", choices=("source", "target"), default="source")
     state_parser.add_argument("--output", default="reports/state.json")
+    state_parser.add_argument("--redact-memory", action="append", default=[])
 
     quality_parser = subparsers.add_parser("quality", help="evaluate a saved report quality gate")
     quality_parser.add_argument("path", nargs="?", default="reports/benchmark.json")
@@ -535,10 +536,11 @@ def _export_state(args: argparse.Namespace) -> int:
     adapter_config = config.source if args.adapter == "source" else config.target
     adapter = build_adapter(adapter_config, name=args.adapter)
     try:
+        state = adapter.export_state()
         data = {
             "project": config.project,
             "adapter": args.adapter,
-            "state": adapter.export_state().to_dict(),
+            "state": state.to_dict(redact_memory_keys=tuple(args.redact_memory)),
         }
     finally:
         close = getattr(adapter, "close", None)
