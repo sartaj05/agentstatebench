@@ -196,6 +196,8 @@ def _parser() -> argparse.ArgumentParser:
     history_parser.add_argument("path", nargs="?", default="reports/history")
     history_parser.add_argument("--limit", type=int, default=10)
     history_parser.add_argument("--format", choices=("text", "json"), default="text")
+    history_parser.add_argument("--status", choices=("passed", "failed"))
+    history_parser.add_argument("--project", help="only include this project name")
 
     doctor_parser = subparsers.add_parser("doctor", help="validate configured adapters")
     doctor_parser.add_argument("path", nargs="?", default="agentstatebench.json")
@@ -482,7 +484,16 @@ def _export_state(args: argparse.Namespace) -> int:
 def _history(args: argparse.Namespace) -> int:
     if args.limit < 1:
         raise ValueError("history --limit must be at least 1")
-    paths = list_history(args.path)[: args.limit]
+    paths = []
+    for path in list_history(args.path):
+        report = load_history(path)
+        if args.status and report.get("status") != args.status:
+            continue
+        if args.project and report.get("project") != args.project:
+            continue
+        paths.append(path)
+        if len(paths) == args.limit:
+            break
     if not paths:
         if args.format == "json":
             print("[]")
