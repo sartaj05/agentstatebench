@@ -17,6 +17,12 @@ class MemoryStore(Protocol):
     def set(self, key: str, value: str) -> None:
         """Store or replace a remembered value."""
 
+    def delete(self, key: str) -> bool:
+        """Delete a key and return whether it existed."""
+
+    def clear(self) -> None:
+        """Delete all remembered values."""
+
     def snapshot(self) -> dict[str, str]:
         """Return a copy of all remembered values."""
 
@@ -37,6 +43,12 @@ class InMemoryMemoryStore:
 
     def set(self, key: str, value: str) -> None:
         self._values[key] = value
+
+    def delete(self, key: str) -> bool:
+        return self._values.pop(key, None) is not None
+
+    def clear(self) -> None:
+        self._values.clear()
 
     def snapshot(self) -> dict[str, str]:
         return dict(self._values)
@@ -74,6 +86,15 @@ class SqliteMemoryStore:
             "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
             (key, value),
         )
+        self._connection.commit()
+
+    def delete(self, key: str) -> bool:
+        cursor = self._connection.execute("DELETE FROM memories WHERE key = ?", (key,))
+        self._connection.commit()
+        return cursor.rowcount > 0
+
+    def clear(self) -> None:
+        self._connection.execute("DELETE FROM memories")
         self._connection.commit()
 
     def snapshot(self) -> dict[str, str]:

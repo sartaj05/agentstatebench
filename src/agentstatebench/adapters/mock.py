@@ -46,6 +46,7 @@ class MockAgent:
 
         remember_match = re.fullmatch(r"remember\s+([^=\s]+)\s*=\s*(.+)", prompt, re.IGNORECASE)
         recall_match = re.fullmatch(r"recall\s+([^\s]+)", prompt, re.IGNORECASE)
+        forget_match = re.fullmatch(r"forget\s+([^\s]+)", prompt, re.IGNORECASE)
         tool_match = re.fullmatch(r"use\s+tool\s+([^\s]+)", prompt, re.IGNORECASE)
 
         if remember_match:
@@ -56,6 +57,12 @@ class MockAgent:
             key = recall_match.group(1)
             value = self._memory.get(key)
             output = value if value is not None else "not found"
+        elif forget_match:
+            key = forget_match.group(1)
+            output = f"forgot {key}" if self._memory.delete(key) else "not found"
+        elif normalized == "clear memory":
+            self._memory.clear()
+            output = "memory cleared"
         elif normalized == "describe permissions":
             output = ",".join(sorted(self._permissions)) or "none"
         elif tool_match:

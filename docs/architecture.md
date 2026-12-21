@@ -43,6 +43,8 @@ Use repeated `--redact-memory key` options to replace selected memory values wit
 
 Every serialized state snapshot includes a deterministic SHA-256 fingerprint. When memory redaction is enabled, the fingerprint is calculated from the redacted representation.
 
+Memory stores support `get`, `set`, `delete`, `clear`, `snapshot`, and `replace`, allowing benchmarks to verify both preservation and intentional removal behavior.
+
 ## Adapter contract
 
 An adapter implements four operations:
