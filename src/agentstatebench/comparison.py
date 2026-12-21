@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 
 from .models import AgentObservation, Scenario, ScenarioComparison, TestCategory
+from .policies import policy_violations
 
 
 def _normalize_output(value: str) -> str:
@@ -61,6 +62,14 @@ def compare_observations(
     elif category is TestCategory.PERMISSIONS:
         if source.state.permissions != target.state.permissions:
             differences.append("permission state differs")
+        differences.extend(
+            policy_violations(
+                target.state.permissions,
+                required=scenario.metadata.get("required_permissions"),
+                forbidden=scenario.metadata.get("forbidden_permissions"),
+                label="permissions",
+            )
+        )
     elif category is TestCategory.TOOLS:
         if source.state.tools != target.state.tools:
             differences.append("available tools differ")
