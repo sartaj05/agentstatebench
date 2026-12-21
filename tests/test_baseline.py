@@ -36,6 +36,14 @@ def test_baseline_detects_regressions_and_new_failures() -> None:
     assert result["passed"] is False
     assert result["new_failures"] == ["two"]
     assert result["regressions"]
+    assert result["category_deltas"] == [
+        {
+            "category": "behavior",
+            "baseline_failed": 0,
+            "current_failed": 1,
+            "delta": 1,
+        }
+    ]
 
 
 def test_report_command_can_fail_on_baseline_regression(tmp_path) -> None:

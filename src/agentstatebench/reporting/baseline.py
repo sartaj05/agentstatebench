@@ -35,9 +35,18 @@ def compare_baseline(current: dict, baseline: dict) -> dict:
 
     baseline_categories = baseline.get("categories", {})
     current_categories = current.get("categories", {})
+    category_deltas: list[dict[str, int | str]] = []
     for category in sorted(set(baseline_categories) | set(current_categories)):
         baseline_failed = baseline_categories.get(category, {}).get("failed", 0)
         current_failed = current_categories.get(category, {}).get("failed", 0)
+        category_deltas.append(
+            {
+                "category": category,
+                "baseline_failed": baseline_failed,
+                "current_failed": current_failed,
+                "delta": current_failed - baseline_failed,
+            }
+        )
         if current_failed > baseline_failed:
             regressions.append(
                 f"{category} failures increased from {baseline_failed} to {current_failed}"
@@ -60,6 +69,7 @@ def compare_baseline(current: dict, baseline: dict) -> dict:
         "current": current_summary,
         "new_failures": sorted(current_failed_ids - baseline_failed_ids),
         "fixed_failures": sorted(baseline_failed_ids - current_failed_ids),
+        "category_deltas": category_deltas,
         "regressions": regressions,
         "passed": not regressions,
     }
