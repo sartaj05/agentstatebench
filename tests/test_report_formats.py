@@ -34,7 +34,10 @@ def test_console_report_contains_run_id() -> None:
     from agentstatebench.reporting.console import render_text
 
     report = _report_dict()
-    assert f"Run ID: {report['run_id']}" in render_text(report)
+    rendered = render_text(report)
+    assert f"Run ID: {report['run_id']}" in rendered
+    assert "Duration:" in rendered
+    assert "Latency p95:" in rendered
 
 
 def test_html_report_contains_run_id_and_adapters() -> None:

@@ -12,6 +12,9 @@ def render_text(report: dict[str, Any]) -> str:
         f"Run ID: {report.get('run_id', 'unknown')}",
         f"Status: {str(report.get('status', 'unknown')).upper()}",
         f"Results: {summary.get('passed', 0)}/{summary.get('total', 0)} passed",
+        f"Duration: {report.get('duration_ms', 0):g}ms",
+        f"Latency p95: source={report.get('metrics', {}).get('source_p95_latency_ms', 0):g}ms "
+        f"target={report.get('metrics', {}).get('target_p95_latency_ms', 0):g}ms",
         f"Issues: {report.get('issues', {}).get('total', 0)}",
         "",
         "Categories:",
