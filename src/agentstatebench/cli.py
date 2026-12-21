@@ -43,6 +43,15 @@ def _parser() -> argparse.ArgumentParser:
     config_parser.add_argument("path", nargs="?", default="agentstatebench.json")
     config_parser.add_argument("--format", choices=("text", "json"), default="text")
 
+    list_parser = subparsers.add_parser("list", help="list configured benchmark scenarios")
+    list_parser.add_argument("path", nargs="?", default="agentstatebench.json")
+    list_parser.add_argument(
+        "--category",
+        choices=tuple(category.value for category in TestCategory),
+    )
+    list_parser.add_argument("--tag", dest="tags", action="append", default=[])
+    list_parser.add_argument("--format", choices=("text", "json"), default="text")
+
     test_parser = subparsers.add_parser("test", help="run source-versus-target scenarios")
     test_parser.add_argument("path", nargs="?", default="agentstatebench.json")
     test_parser.add_argument("--output", default="reports/benchmark.json")
@@ -166,6 +175,37 @@ def _config(args: argparse.Namespace) -> int:
     print(f"Schema version: {config.schema_version}")
     print(f"Project: {config.project}")
     print(f"Scenarios: {len(config.scenarios)}")
+    return 0
+
+
+def _list(args: argparse.Namespace) -> int:
+    config = load_config(args.path)
+    scenarios = select_scenarios(
+        config.scenarios,
+        category=args.category,
+        tags=tuple(args.tags),
+    )
+    if args.format == "json":
+        print(
+            json.dumps(
+                [
+                    {
+                        "id": scenario.id,
+                        "category": scenario.category.value,
+                        "description": scenario.description,
+                        "tags": list(scenario.tags),
+                    }
+                    for scenario in scenarios
+                ],
+                indent=2,
+            )
+        )
+        return 0
+    print(f"Scenarios in {args.path}: {len(scenarios)}")
+    for scenario in scenarios:
+        tags = f" tags={','.join(scenario.tags)}" if scenario.tags else ""
+        description = f" - {scenario.description}" if scenario.description else ""
+        print(f"- {scenario.id} ({scenario.category.value}){tags}{description}")
     return 0
 
 
@@ -354,6 +394,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     handlers = {
         "init": _init,
         "config": _config,
+        "list": _list,
         "test": _test,
         "report": _report,
         "history": _history,
