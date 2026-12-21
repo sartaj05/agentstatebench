@@ -12,7 +12,7 @@ from .models import (
     ScenarioComparison,
     TestCategory,
 )
-from .policies import exact_state_violations, policy_violations
+from .policies import exact_sequence_violations, exact_state_violations, policy_violations
 
 
 def _normalize_output(value: str) -> str:
@@ -111,6 +111,17 @@ def compare_observations(
                     )
                 )
     elif category is TestCategory.TOOLS:
+        expected_tool_calls = scenario.metadata.get("expected_tool_calls")
+        if expected_tool_calls is not None:
+            for label, observation in (("source", source), ("target", target)):
+                differences.extend(
+                    f"{label} {difference}"
+                    for difference in exact_sequence_violations(
+                        observation.tool_calls,
+                        expected_tool_calls,
+                        label="tool_calls",
+                    )
+                )
         if source.state.tools != target.state.tools:
             differences.append("available tools differ")
         if source.tool_calls != target.tool_calls:

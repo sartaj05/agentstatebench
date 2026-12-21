@@ -56,3 +56,18 @@ def exact_state_violations(
         f"{sorted(expected_items)!r}",
     )
 
+
+def exact_sequence_violations(
+    available: Iterable[str],
+    expected: Any,
+    *,
+    label: str,
+) -> tuple[str, ...]:
+    """Return one violation when an ordered event sequence differs."""
+
+    expected_items = _names(expected, f"expected_{label}")
+    actual_items = tuple(available)
+    if actual_items == expected_items:
+        return ()
+    return (f"{label} {actual_items!r} does not match expected {expected_items!r}",)
+
