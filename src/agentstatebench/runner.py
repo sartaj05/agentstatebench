@@ -73,6 +73,10 @@ def _aggregate_metrics(comparisons: list[ScenarioComparison]) -> dict[str, float
         "target_total_tokens": target_tokens,
         "source_error_count": sum(item.source.error is not None for item in comparisons),
         "target_error_count": sum(item.target.error is not None for item in comparisons),
+        "source_total_attempts": sum(item.source.attempts for item in comparisons),
+        "target_total_attempts": sum(item.target.attempts for item in comparisons),
+        "source_retry_count": sum(max(item.source.attempts - 1, 0) for item in comparisons),
+        "target_retry_count": sum(max(item.target.attempts - 1, 0) for item in comparisons),
     }
     metrics.update(
         {f"source_{key}": value for key, value in latency_percentiles(

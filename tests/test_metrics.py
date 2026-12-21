@@ -25,6 +25,8 @@ def test_report_aggregates_latency_tokens_and_error_counts() -> None:
     assert metrics["source_p50_latency_ms"] >= 0
     assert metrics["source_p95_latency_ms"] >= metrics["source_p50_latency_ms"]
     assert metrics["target_p99_latency_ms"] >= metrics["target_p95_latency_ms"]
+    assert metrics["source_total_attempts"] == 4
+    assert metrics["target_retry_count"] == 0
 
 
 def test_latency_percentiles_interpolate_between_observations() -> None:

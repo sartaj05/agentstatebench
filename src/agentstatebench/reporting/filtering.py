@@ -75,6 +75,9 @@ def filter_report(
         metrics[f"{prefix}error_count"] = sum(
             item.get(adapter_key, {}).get("error") is not None for item in comparisons
         )
+        attempts = [item.get(adapter_key, {}).get("attempts", 1) or 1 for item in comparisons]
+        metrics[f"{prefix}total_attempts"] = sum(attempts)
+        metrics[f"{prefix}retry_count"] = sum(max(attempt - 1, 0) for attempt in attempts)
     filtered["metrics"] = metrics
     return filtered
 
