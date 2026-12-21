@@ -16,6 +16,7 @@ from .models import TestCategory
 from .quality import evaluate_quality_gate
 from .reporting.console import render_text
 from .reporting.csv import render_csv
+from .reporting.filtering import filter_report
 from .reporting.history import list_history, load_history, save_history
 from .reporting.html import render_html
 from .reporting.json import read_json_report, write_json_report
@@ -103,6 +104,12 @@ def _parser() -> argparse.ArgumentParser:
         default="text",
     )
     report_parser.add_argument("--output", help="write the rendered report to this path")
+    report_parser.add_argument(
+        "--category",
+        choices=tuple(category.value for category in TestCategory),
+    )
+    report_parser.add_argument("--scenario", dest="scenario_ids", action="append", default=[])
+    report_parser.add_argument("--tag", dest="tags", action="append", default=[])
 
     history_parser = subparsers.add_parser("history", help="list archived benchmark reports")
     history_parser.add_argument("path", nargs="?", default="reports/history")
@@ -204,6 +211,13 @@ def _test(args: argparse.Namespace) -> int:
 
 def _report(args: argparse.Namespace) -> int:
     report = read_json_report(args.path)
+    if args.category or args.scenario_ids or args.tags:
+        report = filter_report(
+            report,
+            category=args.category,
+            scenario_ids=tuple(args.scenario_ids),
+            tags=tuple(args.tags),
+        )
     if args.format == "json":
         print(json.dumps(report, indent=2))
     elif args.format == "jsonl":

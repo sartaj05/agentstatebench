@@ -33,6 +33,8 @@ Use `agentstatebench doctor --format json` for machine-readable adapter diagnost
 
 Use `agentstatebench config --format json` to inspect validated configuration metadata without exposing configured memory values.
 
+Saved reports support the same `--category`, repeated `--scenario`, and repeated `--tag` filters as benchmark runs; filtered summaries and metrics are recalculated locally.
+
 `agentstatebench init` never overwrites an existing file unless `--force` is supplied explicitly.
 
 The runner closes adapters by default after a run. Pass `close_adapters=False` to `BenchmarkRunner` when an integration intentionally reuses an adapter instance across runs.
