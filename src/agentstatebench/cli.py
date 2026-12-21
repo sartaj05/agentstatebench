@@ -51,6 +51,7 @@ def _parser() -> argparse.ArgumentParser:
         "--category",
         choices=tuple(category.value for category in TestCategory),
     )
+    list_parser.add_argument("--scenario", dest="scenario_ids", action="append", default=[])
     list_parser.add_argument("--tag", dest="tags", action="append", default=[])
     list_parser.add_argument("--format", choices=("text", "json"), default="text")
 
@@ -251,6 +252,7 @@ def _list(args: argparse.Namespace) -> int:
     scenarios = select_scenarios(
         config.scenarios,
         category=args.category,
+        scenario_ids=tuple(args.scenario_ids),
         tags=tuple(args.tags),
     )
     if args.format == "json":
