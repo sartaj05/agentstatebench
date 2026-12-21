@@ -97,6 +97,7 @@ class AgentObservation:
     tool_calls: tuple[str, ...] = ()
     latency_ms: float = 0.0
     token_count: int | None = None
+    error: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -105,6 +106,7 @@ class AgentObservation:
             "tool_calls": list(self.tool_calls),
             "latency_ms": round(self.latency_ms, 3),
             "token_count": self.token_count,
+            "error": self.error,
         }
 
 

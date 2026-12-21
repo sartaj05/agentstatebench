@@ -6,7 +6,25 @@ from datetime import datetime, timezone
 from typing import Callable
 
 from .comparison import compare_observations
-from .models import AgentObservation, BenchmarkReport, Scenario, ScenarioComparison
+from .models import AgentObservation, BenchmarkReport, Scenario, ScenarioComparison, StateSnapshot
+
+
+def _safe_state(adapter) -> StateSnapshot:
+    try:
+        return adapter.export_state()
+    except Exception:
+        return StateSnapshot()
+
+
+def _run_adapter(adapter, scenario: Scenario) -> AgentObservation:
+    try:
+        return adapter.run(scenario)
+    except Exception as exc:
+        return AgentObservation(
+            output="",
+            state=_safe_state(adapter),
+            error=f"{type(exc).__name__}: {exc}",
+        )
 
 
 class BenchmarkRunner:
@@ -35,8 +53,8 @@ class BenchmarkRunner:
 
         comparisons: list[ScenarioComparison] = []
         for scenario in self.scenarios:
-            source_observation = self.source.run(scenario)
-            target_observation = self.target.run(scenario)
+            source_observation = _run_adapter(self.source, scenario)
+            target_observation = _run_adapter(self.target, scenario)
             comparison = compare_observations(scenario, source_observation, target_observation)
             comparisons.append(comparison)
             if self.on_scenario is not None:
@@ -56,5 +74,5 @@ class BenchmarkRunner:
 def run_scenario(source, target, scenario: Scenario) -> tuple[AgentObservation, AgentObservation]:
     """Run one scenario against both adapters; useful for adapter integrations."""
 
-    return source.run(scenario), target.run(scenario)
+    return _run_adapter(source, scenario), _run_adapter(target, scenario)
 

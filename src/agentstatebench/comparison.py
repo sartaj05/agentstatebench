@@ -43,7 +43,14 @@ def compare_observations(
     differences: list[str] = []
     category = scenario.category
 
-    if category is TestCategory.MEMORY:
+    if source.error is not None:
+        differences.append(f"source execution failed: {source.error}")
+    if target.error is not None:
+        differences.append(f"target execution failed: {target.error}")
+
+    if source.error is not None or target.error is not None:
+        pass
+    elif category is TestCategory.MEMORY:
         if source.state.memories != target.state.memories:
             differences.append("memory state differs")
         if scenario.expected is not None and target.output != scenario.expected:
