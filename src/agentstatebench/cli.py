@@ -15,6 +15,7 @@ from .config import load_config, select_scenarios, write_default_config
 from .models import TestCategory
 from .quality import evaluate_quality_gate
 from .reporting.console import render_text
+from .reporting.csv import render_csv
 from .reporting.history import list_history, load_history, save_history
 from .reporting.html import render_html
 from .reporting.json import read_json_report, write_json_report
@@ -91,7 +92,7 @@ def _parser() -> argparse.ArgumentParser:
     report_parser.add_argument("path", nargs="?", default="reports/benchmark.json")
     report_parser.add_argument(
         "--format",
-        choices=("text", "json", "jsonl", "html", "markdown", "junit"),
+        choices=("text", "json", "jsonl", "csv", "html", "markdown", "junit"),
         default="text",
     )
     report_parser.add_argument("--output", help="write the rendered report to this path")
@@ -178,6 +179,11 @@ def _report(args: argparse.Namespace) -> int:
                 handle.write(json.dumps(record, separators=(",", ":")))
                 handle.write("\n")
         print(f"Saved JSONL report: {output_path}")
+    elif args.format == "csv":
+        output_path = Path(args.output or "reports/benchmark.csv")
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        output_path.write_text(render_csv(report), encoding="utf-8")
+        print(f"Saved CSV report: {output_path}")
     elif args.format == "html":
         output_path = Path(args.output or "reports/benchmark.html")
         output_path.parent.mkdir(parents=True, exist_ok=True)

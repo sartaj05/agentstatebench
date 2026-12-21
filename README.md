@@ -92,6 +92,7 @@ agentstatebench report --format html --output reports/benchmark.html
 agentstatebench report --format markdown --output reports/benchmark.md
 agentstatebench report --format junit --output reports/benchmark.xml
 agentstatebench report --format jsonl --output reports/benchmark.jsonl
+agentstatebench report --format csv --output reports/benchmark.csv
 ```
 
 The same commands work without installing the console script:

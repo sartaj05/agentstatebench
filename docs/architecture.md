@@ -27,7 +27,7 @@ Run `agentstatebench doctor [config]` to validate both configured adapters and i
 
 Transient scenario failures can set `metadata.retries` to a non-negative integer. The observation records how many attempts were used before success or final failure.
 
-Available report renderers are terminal text, JSON, JSON Lines, HTML, Markdown, and JUnit XML. Markdown is useful for pull-request summaries; JSON Lines and JUnit XML are intended for streaming and CI test-result ingestion.
+Available report renderers are terminal text, JSON, JSON Lines, CSV, HTML, Markdown, and JUnit XML. Markdown is useful for pull-request summaries; JSON Lines and JUnit XML are intended for streaming and CI test-result ingestion, while CSV is convenient for spreadsheet analysis.
 
 The optional history writer stores each JSON report as an immutable timestamped file. `agentstatebench history` lists those files for lightweight local trend inspection.
 
