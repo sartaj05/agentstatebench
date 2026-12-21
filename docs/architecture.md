@@ -37,6 +37,8 @@ CI can use `--min-pass-rate` and `--max-failures` as quality gates. The JSON rep
 
 Migration summaries list changed state components and whether migration was applied. Use `agentstatebench test --dry-run-migration` to inspect the planned migration without mutating the target adapter.
 
+Migration summaries include source and target-before/after state fingerprints for audit-friendly integrity checks.
+
 Use repeated `--redact-memory key` options to replace selected memory values with `[REDACTED]` in persisted reports and history. Redaction is applied at serialization time, leaving adapter state untouched.
 
 Every serialized state snapshot includes a deterministic SHA-256 fingerprint. When memory redaction is enabled, the fingerprint is calculated from the redacted representation.

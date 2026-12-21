@@ -22,6 +22,14 @@ def test_migration_summary_records_applied_state_changes() -> None:
     assert report.migration["applied"] is True
     assert report.migration["dry_run"] is False
     assert report.migration["changed_components"] == ["memories"]
+    assert (
+        report.migration["source_fingerprint"]
+        == report.migration["target_after_fingerprint"]
+    )
+    assert (
+        report.migration["source_fingerprint"]
+        != report.migration["target_before_fingerprint"]
+    )
 
 
 def test_dry_run_does_not_import_state() -> None:
@@ -36,5 +44,9 @@ def test_dry_run_does_not_import_state() -> None:
 
     assert report.migration["applied"] is False
     assert report.migration["dry_run"] is True
+    assert (
+        report.migration["target_before_fingerprint"]
+        == report.migration["target_after_fingerprint"]
+    )
     assert not report.passed
 

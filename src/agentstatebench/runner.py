@@ -61,14 +61,15 @@ def _aggregate_metrics(comparisons: list[ScenarioComparison]) -> dict[str, float
 
 def _migration_summary(
     source_state: StateSnapshot,
-    target_state: StateSnapshot,
+    target_before: StateSnapshot,
+    target_after: StateSnapshot,
     components: tuple[str, ...],
     *,
     applied: bool,
     dry_run: bool,
 ) -> dict[str, object]:
     source_values = source_state.to_dict()
-    target_values = target_state.to_dict()
+    target_values = target_before.to_dict()
     changes = {
         component: source_values[component] != target_values[component] for component in components
     }
@@ -78,6 +79,9 @@ def _migration_summary(
         "dry_run": dry_run,
         "changed_components": [component for component, changed in changes.items() if changed],
         "changes": changes,
+        "source_fingerprint": source_state.fingerprint(),
+        "target_before_fingerprint": target_before.fingerprint(),
+        "target_after_fingerprint": target_after.fingerprint(),
     }
 
 
@@ -117,6 +121,7 @@ class BenchmarkRunner:
         should_apply = self.apply_migration and not self.dry_run
         if should_apply:
             self.target.import_state(source_state, self.migration_components)
+        target_after = self.target.export_state()
 
         comparisons: list[ScenarioComparison] = []
         for scenario in self.scenarios:
@@ -139,6 +144,7 @@ class BenchmarkRunner:
             migration=_migration_summary(
                 source_state,
                 target_before,
+                target_after,
                 self.migration_components,
                 applied=should_apply,
                 dry_run=self.dry_run,
