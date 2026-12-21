@@ -24,6 +24,7 @@ from .reporting.json import read_json_report, write_json_report
 from .reporting.jsonl import records_from_dict
 from .reporting.junit import render_junit
 from .reporting.markdown import render_markdown
+from .reporting.validation import validate_report
 from .runner import BenchmarkRunner
 
 
@@ -132,6 +133,12 @@ def _parser() -> argparse.ArgumentParser:
     )
     report_parser.add_argument("--scenario", dest="scenario_ids", action="append", default=[])
     report_parser.add_argument("--tag", dest="tags", action="append", default=[])
+
+    validate_parser = subparsers.add_parser(
+        "validate-report", help="validate a saved benchmark report"
+    )
+    validate_parser.add_argument("path", nargs="?", default="reports/benchmark.json")
+    validate_parser.add_argument("--format", choices=("text", "json"), default="text")
 
     history_parser = subparsers.add_parser("history", help="list archived benchmark reports")
     history_parser.add_argument("path", nargs="?", default="reports/history")
@@ -322,6 +329,20 @@ def _report(args: argparse.Namespace) -> int:
     return 0
 
 
+def _validate_report(args: argparse.Namespace) -> int:
+    report = read_json_report(args.path)
+    errors = validate_report(report)
+    if args.format == "json":
+        print(json.dumps({"valid": not errors, "errors": list(errors)}, indent=2))
+    elif errors:
+        print(f"Invalid report: {args.path}")
+        for error in errors:
+            print(f"  - {error}")
+    else:
+        print(f"Valid report: {args.path}")
+    return 0 if not errors else 1
+
+
 def _history(args: argparse.Namespace) -> int:
     if args.limit < 1:
         raise ValueError("history --limit must be at least 1")
@@ -404,6 +425,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "list": _list,
         "test": _test,
         "report": _report,
+        "validate-report": _validate_report,
         "history": _history,
         "doctor": _doctor,
     }
