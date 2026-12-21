@@ -4,7 +4,14 @@ from __future__ import annotations
 
 import re
 
-from .models import AgentObservation, Scenario, ScenarioComparison, TestCategory
+from .models import (
+    AgentObservation,
+    ComparisonIssue,
+    IssueSeverity,
+    Scenario,
+    ScenarioComparison,
+    TestCategory,
+)
 from .policies import policy_violations
 
 
@@ -106,5 +113,18 @@ def compare_observations(
         source=source,
         target=target,
         tags=scenario.tags,
+        issues=tuple(
+            ComparisonIssue(
+                code=f"{category.value}.difference",
+                message=difference,
+                severity=(
+                    IssueSeverity.WARNING
+                    if category is TestCategory.BEHAVIOR
+                    and str(scenario.metadata.get("matcher", "exact")).lower() != "exact"
+                    else IssueSeverity.ERROR
+                ),
+            )
+            for difference in differences
+        ),
     )
 

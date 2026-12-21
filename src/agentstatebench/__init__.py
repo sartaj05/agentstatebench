@@ -3,6 +3,8 @@
 from .models import (
     AgentObservation,
     BenchmarkReport,
+    ComparisonIssue,
+    IssueSeverity,
     Scenario,
     ScenarioComparison,
     StateSnapshot,
@@ -12,6 +14,8 @@ from .models import (
 __all__ = [
     "AgentObservation",
     "BenchmarkReport",
+    "ComparisonIssue",
+    "IssueSeverity",
     "Scenario",
     "ScenarioComparison",
     "StateSnapshot",

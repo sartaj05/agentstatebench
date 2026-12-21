@@ -20,6 +20,14 @@ class TestCategory(StrEnum):
     PERFORMANCE = "performance"
 
 
+class IssueSeverity(StrEnum):
+    """Severity attached to a comparison issue."""
+
+    INFO = "info"
+    WARNING = "warning"
+    ERROR = "error"
+
+
 @dataclass(frozen=True)
 class StateSnapshot:
     """Portable state exposed by an agent adapter."""
@@ -111,6 +119,7 @@ class ScenarioComparison:
     source: AgentObservation
     target: AgentObservation
     tags: tuple[str, ...] = ()
+    issues: tuple["ComparisonIssue", ...] = ()
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -119,8 +128,25 @@ class ScenarioComparison:
             "passed": self.passed,
             "differences": list(self.differences),
             "tags": list(self.tags),
+            "issues": [issue.to_dict() for issue in self.issues],
             "source": self.source.to_dict(),
             "target": self.target.to_dict(),
+        }
+
+
+@dataclass(frozen=True)
+class ComparisonIssue:
+    """Machine-readable explanation for one comparison difference."""
+
+    code: str
+    message: str
+    severity: IssueSeverity = IssueSeverity.ERROR
+
+    def to_dict(self) -> dict[str, str]:
+        return {
+            "code": self.code,
+            "message": self.message,
+            "severity": self.severity.value,
         }
 
 
