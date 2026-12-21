@@ -53,6 +53,12 @@ def _parser() -> argparse.ArgumentParser:
     )
     list_parser.add_argument("--scenario", dest="scenario_ids", action="append", default=[])
     list_parser.add_argument("--tag", dest="tags", action="append", default=[])
+    list_parser.add_argument(
+        "--exclude-scenario", dest="excluded_scenario_ids", action="append", default=[]
+    )
+    list_parser.add_argument(
+        "--exclude-tag", dest="excluded_tags", action="append", default=[]
+    )
     list_parser.add_argument("--format", choices=("text", "json"), default="text")
 
     test_parser = subparsers.add_parser("test", help="run source-versus-target scenarios")
@@ -254,6 +260,8 @@ def _list(args: argparse.Namespace) -> int:
         category=args.category,
         scenario_ids=tuple(args.scenario_ids),
         tags=tuple(args.tags),
+        exclude_scenario_ids=tuple(args.excluded_scenario_ids),
+        exclude_tags=tuple(args.excluded_tags),
     )
     if args.format == "json":
         print(
