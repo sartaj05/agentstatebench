@@ -150,6 +150,12 @@ def _parser() -> argparse.ArgumentParser:
         default="text",
         help="format for normal command output",
     )
+    test_parser.add_argument("--baseline", help="compare the new report with this baseline")
+    test_parser.add_argument(
+        "--fail-on-regression",
+        action="store_true",
+        help="fail when the baseline comparison detects a regression",
+    )
 
     report_parser = subparsers.add_parser("report", help="render a saved benchmark report")
     report_parser.add_argument("path", nargs="?", default="reports/benchmark.json")
@@ -332,8 +338,13 @@ def _test(args: argparse.Namespace) -> int:
     gate_requested = (
         args.min_pass_rate is not None or args.max_failures is not None or args.fail_on_warning
     )
+    baseline_comparison = None
+    if args.baseline:
+        baseline_comparison = compare_baseline(report.to_dict(), read_json_report(args.baseline))
     if not args.quiet:
         report_data = report.to_dict(redact_memory_keys=redact_memory_keys)
+        if baseline_comparison is not None:
+            report_data["baseline_comparison"] = baseline_comparison
         if gate_requested:
             report_data["quality_gate"] = {
                 "passed": gate_passed,
@@ -360,6 +371,9 @@ def _test(args: argparse.Namespace) -> int:
             print(f"\nQuality gate: {'PASSED' if gate_passed else 'FAILED'}")
             for reason in gate_reasons:
                 print(f"  - {reason}")
+    regression_passed = baseline_comparison is None or baseline_comparison["passed"]
+    if args.fail_on_regression and not regression_passed:
+        return 1
     return 0 if report.passed and gate_passed else 1
 
 
