@@ -11,6 +11,7 @@ from typing import Sequence
 from .adapters.factory import build_adapter
 from .config import load_config, select_scenarios, write_default_config
 from .models import TestCategory
+from .quality import evaluate_quality_gate
 from .reporting.console import render_text
 from .reporting.history import list_history, load_history, save_history
 from .reporting.html import render_html
@@ -49,6 +50,16 @@ def _parser() -> argparse.ArgumentParser:
     test_parser.add_argument(
         "--history",
         help="also archive the report in this directory",
+    )
+    test_parser.add_argument(
+        "--min-pass-rate",
+        type=float,
+        help="fail if the passed-scenario ratio is below this value (0 to 1)",
+    )
+    test_parser.add_argument(
+        "--max-failures",
+        type=int,
+        help="fail if more than this number of scenarios fail",
     )
 
     report_parser = subparsers.add_parser("report", help="render a saved benchmark report")
@@ -99,7 +110,16 @@ def _test(args: argparse.Namespace) -> int:
     if args.history:
         history_path = save_history(report, args.history)
         print(f"Archived report: {history_path}")
-    return 0 if report.passed else 1
+    gate_passed, gate_reasons = evaluate_quality_gate(
+        report,
+        min_pass_rate=args.min_pass_rate,
+        max_failures=args.max_failures,
+    )
+    if args.min_pass_rate is not None or args.max_failures is not None:
+        print(f"\nQuality gate: {'PASSED' if gate_passed else 'FAILED'}")
+        for reason in gate_reasons:
+            print(f"  - {reason}")
+    return 0 if report.passed and gate_passed else 1
 
 
 def _report(args: argparse.Namespace) -> int:

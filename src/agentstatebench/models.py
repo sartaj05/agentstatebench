@@ -141,6 +141,11 @@ class BenchmarkReport:
     def status(self) -> str:
         return "passed" if self.passed else "failed"
 
+    @property
+    def pass_rate(self) -> float:
+        total = len(self.comparisons)
+        return 1.0 if total == 0 else self.summary()["passed"] / total
+
     def summary(self) -> dict[str, int]:
         total = len(self.comparisons)
         passed = sum(comparison.passed for comparison in self.comparisons)

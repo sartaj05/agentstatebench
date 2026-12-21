@@ -15,6 +15,8 @@ Reports include `schema_version` and the logical source/target adapter names so 
 
 The optional history writer stores each JSON report as an immutable timestamped file. `agentstatebench history` lists those files for lightweight local trend inspection.
 
+CI can use `--min-pass-rate` and `--max-failures` as quality gates. The JSON report is written before the CLI returns a failing exit code, so failed runs remain inspectable.
+
 ## Adapter contract
 
 An adapter implements four operations:
