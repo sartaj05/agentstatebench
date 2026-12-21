@@ -152,6 +152,11 @@ def _parser() -> argparse.ArgumentParser:
     )
     test_parser.add_argument("--baseline", help="compare the new report with this baseline")
     test_parser.add_argument(
+        "--baseline-history",
+        default="reports/history",
+        help="history directory used when --baseline is 'latest'",
+    )
+    test_parser.add_argument(
         "--fail-on-regression",
         action="store_true",
         help="fail when the baseline comparison detects a regression",
@@ -340,7 +345,15 @@ def _test(args: argparse.Namespace) -> int:
     )
     baseline_comparison = None
     if args.baseline:
-        baseline_comparison = compare_baseline(report.to_dict(), read_json_report(args.baseline))
+        baseline_path = args.baseline
+        if args.baseline == "latest":
+            history_paths = list_history(args.baseline_history)
+            if not history_paths:
+                raise FileNotFoundError(
+                    f"No benchmark history found in {args.baseline_history}"
+                )
+            baseline_path = history_paths[0]
+        baseline_comparison = compare_baseline(report.to_dict(), read_json_report(baseline_path))
     if not args.quiet:
         report_data = report.to_dict(redact_memory_keys=redact_memory_keys)
         if baseline_comparison is not None:
