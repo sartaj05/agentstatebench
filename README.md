@@ -135,7 +135,7 @@ The starter configuration is written to `agentstatebench.json`. A minimal source
 
 Supported categories are `memory`, `behavior`, `permissions`, `tools`, and `performance`. The `MockAgent` understands `remember key=value`, `recall key`, `describe permissions`, `use tool name`, and ordinary echo prompts.
 
-String values may reference environment variables using `${VARIABLE}`. Missing variables fail configuration validation instead of silently producing an incomplete run.
+String values may reference environment variables using `${VARIABLE}` or provide a default using `${VARIABLE:-fallback}`. Missing variables without defaults fail configuration validation instead of silently producing an incomplete run.
 
 ## Development
 

@@ -11,7 +11,9 @@ from typing import Any
 
 from .models import Scenario, TestCategory
 
-_ENVIRONMENT_VARIABLE = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}")
+_ENVIRONMENT_VARIABLE = re.compile(
+    r"\$\{([A-Za-z_][A-Za-z0-9_]*)(?::-(.*?))?\}"
+)
 CONFIG_SCHEMA_VERSION = "1.0"
 
 
@@ -20,6 +22,8 @@ def _expand_environment(value: Any) -> Any:
         def replace(match: re.Match[str]) -> str:
             variable = match.group(1)
             if variable not in os.environ:
+                if match.group(2) is not None:
+                    return match.group(2)
                 raise ValueError(f"Environment variable is not set: {variable}")
             return os.environ[variable]
 

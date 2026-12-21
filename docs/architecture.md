@@ -17,7 +17,7 @@ Every report also includes aggregated latency, token, scenario-count, and adapte
 
 Scenarios may include a `tags` array. The CLI `--tag` filter requires every requested tag to be present, while preserving the order from the configuration file.
 
-Configuration loading expands `${VARIABLE}` placeholders recursively in objects and arrays before validation.
+Configuration loading expands `${VARIABLE}` and `${VARIABLE:-fallback}` placeholders recursively in objects and arrays before validation.
 
 Benchmark configurations use schema version `1.0` today. The field is optional for backwards compatibility, but an explicitly unsupported version is rejected.
 

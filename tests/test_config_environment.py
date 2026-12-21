@@ -41,3 +41,12 @@ def test_config_rejects_missing_environment_variables(tmp_path) -> None:
     with pytest.raises(ValueError, match="Environment variable is not set"):
         load_config(path)
 
+
+def test_config_uses_environment_variable_default(tmp_path) -> None:
+    path = tmp_path / "config.json"
+    _write_config(path, "${ASB_DEFAULT_DB:-fallback.db}")
+
+    config = load_config(path)
+
+    assert config.source["memory"]["path"] == "fallback.db"
+
