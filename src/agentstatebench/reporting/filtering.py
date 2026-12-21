@@ -14,6 +14,7 @@ def filter_report(
     tags: tuple[str, ...] = (),
     exclude_scenario_ids: tuple[str, ...] = (),
     exclude_tags: tuple[str, ...] = (),
+    limit: int | None = None,
 ) -> dict:
     """Return a filtered report copy with consistent summaries and metrics."""
 
@@ -23,6 +24,8 @@ def filter_report(
     excluded_tags = set(exclude_tags)
     if status not in {None, "passed", "failed"}:
         raise ValueError("Report status filter must be 'passed' or 'failed'")
+    if limit is not None and limit < 1:
+        raise ValueError("Report limit must be at least 1")
     comparisons = [
         comparison
         for comparison in report.get("comparisons", [])
@@ -33,6 +36,8 @@ def filter_report(
         and comparison.get("scenario_id") not in excluded_ids
         and not excluded_tags.intersection(comparison.get("tags", []))
     ]
+    if limit is not None:
+        comparisons = comparisons[:limit]
     if not comparisons:
         raise ValueError("Report filters matched no scenarios")
 

@@ -193,6 +193,7 @@ def _parser() -> argparse.ArgumentParser:
         choices=tuple(category.value for category in TestCategory),
     )
     report_parser.add_argument("--status", choices=("passed", "failed"))
+    report_parser.add_argument("--limit", type=int, help="render at most this many scenarios")
     report_parser.add_argument("--scenario", dest="scenario_ids", action="append", default=[])
     report_parser.add_argument("--tag", dest="tags", action="append", default=[])
     report_parser.add_argument(
@@ -479,6 +480,7 @@ def _report(args: argparse.Namespace) -> int:
     if (
         args.category
         or args.status
+        or args.limit is not None
         or args.scenario_ids
         or args.tags
         or args.excluded_scenario_ids
@@ -488,6 +490,7 @@ def _report(args: argparse.Namespace) -> int:
             report,
             category=args.category,
             status=args.status,
+            limit=args.limit,
             scenario_ids=tuple(args.scenario_ids),
             tags=tuple(args.tags),
             exclude_scenario_ids=tuple(args.excluded_scenario_ids),
