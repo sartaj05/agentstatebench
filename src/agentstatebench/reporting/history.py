@@ -11,7 +11,7 @@ from .json import read_json_report, write_json_report
 
 def _history_filename(report: BenchmarkReport) -> str:
     timestamp = re.sub(r"[^0-9A-Za-z]+", "", report.finished_at)
-    return f"{timestamp}-{report.status}.json"
+    return f"{timestamp}-{report.status}-{report.run_id}.json"
 
 
 def save_history(

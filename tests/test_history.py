@@ -26,4 +26,5 @@ def test_history_saves_and_lists_reports(tmp_path) -> None:
     assert first != second
     assert len(paths) == 2
     assert load_history(paths[0])["status"] == "passed"
+    assert report.run_id in first.name
 
