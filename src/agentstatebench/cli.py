@@ -216,7 +216,7 @@ def _parser() -> argparse.ArgumentParser:
     )
     compare_parser.add_argument("current")
     compare_parser.add_argument("baseline")
-    compare_parser.add_argument("--format", choices=("text", "json"), default="text")
+    compare_parser.add_argument("--format", choices=("text", "json", "csv"), default="text")
     compare_parser.add_argument("--fail-on-regression", action="store_true")
 
     state_parser = subparsers.add_parser(
@@ -565,6 +565,30 @@ def _compare(args: argparse.Namespace) -> int:
     )
     if args.format == "json":
         print(json.dumps(comparison, indent=2))
+    elif args.format == "csv":
+        writer = csv.writer(sys.stdout)
+        writer.writerow(
+            [
+                "passed",
+                "baseline_status",
+                "current_pass_rate",
+                "baseline_pass_rate",
+                "regressions",
+                "new_failures",
+                "fixed_failures",
+            ]
+        )
+        writer.writerow(
+            [
+                comparison["passed"],
+                comparison["baseline_status"],
+                comparison["current"]["pass_rate"],
+                comparison["baseline"]["pass_rate"],
+                "; ".join(comparison["regressions"]),
+                "; ".join(comparison["new_failures"]),
+                "; ".join(comparison["fixed_failures"]),
+            ]
+        )
     else:
         print(f"Baseline: {'PASSED' if comparison['passed'] else 'FAILED'}")
         print(f"Regressions: {len(comparison['regressions'])}")
