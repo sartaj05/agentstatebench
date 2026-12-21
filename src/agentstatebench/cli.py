@@ -14,6 +14,7 @@ from .adapters.validation import require_valid_adapter
 from .config import load_config, select_scenarios, write_default_config
 from .models import TestCategory
 from .quality import evaluate_quality_gate
+from .reporting.baseline import compare_baseline
 from .reporting.console import render_text
 from .reporting.csv import render_csv
 from .reporting.filtering import filter_report
@@ -104,6 +105,12 @@ def _parser() -> argparse.ArgumentParser:
         default="text",
     )
     report_parser.add_argument("--output", help="write the rendered report to this path")
+    report_parser.add_argument("--baseline", help="compare this report with a baseline JSON report")
+    report_parser.add_argument(
+        "--fail-on-regression",
+        action="store_true",
+        help="return a failing exit code when the baseline comparison regresses",
+    )
     report_parser.add_argument(
         "--category",
         choices=tuple(category.value for category in TestCategory),
@@ -211,6 +218,11 @@ def _test(args: argparse.Namespace) -> int:
 
 def _report(args: argparse.Namespace) -> int:
     report = read_json_report(args.path)
+    baseline_comparison = None
+    if args.baseline:
+        baseline_comparison = compare_baseline(report, read_json_report(args.baseline))
+        report = dict(report)
+        report["baseline_comparison"] = baseline_comparison
     if args.category or args.scenario_ids or args.tags:
         report = filter_report(
             report,
@@ -258,6 +270,8 @@ def _report(args: argparse.Namespace) -> int:
             print(rendered, end="")
     else:
         print(render_text(report))
+    if args.fail_on_regression and baseline_comparison and not baseline_comparison["passed"]:
+        return 1
     return 0
 
 

@@ -15,6 +15,12 @@ def render_text(report: dict[str, Any]) -> str:
         "",
         "Categories:",
     ]
+    if report.get("baseline_comparison") is not None:
+        baseline = report["baseline_comparison"]
+        lines.append(f"Baseline: {'PASSED' if baseline.get('passed') else 'REGRESSION'}")
+        for regression in baseline.get("regressions", []):
+            lines.append(f"  - {regression}")
+        lines.append("")
     for category, category_summary in report.get("categories", {}).items():
         lines.append(
             f"  {category}: {category_summary.get('passed', 0)}/"

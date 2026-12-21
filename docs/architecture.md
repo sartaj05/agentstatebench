@@ -35,6 +35,8 @@ Use `agentstatebench config --format json` to inspect validated configuration me
 
 Saved reports support the same `--category`, repeated `--scenario`, and repeated `--tag` filters as benchmark runs; filtered summaries and metrics are recalculated locally.
 
+Use `agentstatebench report current.json --baseline previous.json --fail-on-regression` to compare a run with a baseline and fail CI when pass rate, failure counts, or category failures regress.
+
 `agentstatebench init` never overwrites an existing file unless `--force` is supplied explicitly.
 
 The runner closes adapters by default after a run. Pass `close_adapters=False` to `BenchmarkRunner` when an integration intentionally reuses an adapter instance across runs.
