@@ -64,6 +64,10 @@ class BenchmarkConfig:
             )
         if not isinstance(source, dict) or not isinstance(target, dict):
             raise ValueError("Config fields 'source' and 'target' must be objects")
+        for label, adapter in (("source", source), ("target", target)):
+            adapter_type = adapter.get("type", "mock")
+            if not isinstance(adapter_type, str) or not adapter_type.strip():
+                raise ValueError(f"Config adapter '{label}' type must be a non-empty string")
         if not isinstance(scenarios, list) or not scenarios:
             raise ValueError("Config field 'scenarios' must be a non-empty array")
 
