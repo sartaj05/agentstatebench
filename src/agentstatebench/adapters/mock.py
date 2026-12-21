@@ -7,7 +7,7 @@ import time
 from typing import Any, Iterable
 
 from ..models import AgentObservation, Scenario, StateSnapshot
-from .memory import InMemoryMemoryStore, MemoryStore, SqliteMemoryStore
+from .memory import InMemoryMemoryStore, SqliteMemoryStore
 
 
 class MockAgent:
