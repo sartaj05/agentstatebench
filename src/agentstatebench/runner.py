@@ -48,6 +48,8 @@ class BenchmarkRunner:
             finished_at=datetime.now(timezone.utc).isoformat(),
             migration_components=self.migration_components,
             comparisons=tuple(comparisons),
+            source_adapter=self.source.name,
+            target_adapter=self.target.name,
         )
 
 

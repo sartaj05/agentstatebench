@@ -11,6 +11,8 @@ AgentStateBench separates benchmark orchestration from agent-specific integratio
 5. `comparison.py` applies the rule for that scenario category.
 6. Reporting modules serialize the complete result.
 
+Reports include `schema_version` and the logical source/target adapter names so consumers can validate and route results without inspecting configuration files.
+
 ## Adapter contract
 
 An adapter implements four operations:

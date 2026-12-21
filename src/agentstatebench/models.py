@@ -125,6 +125,9 @@ class BenchmarkReport:
     finished_at: str
     migration_components: tuple[str, ...]
     comparisons: tuple[ScenarioComparison, ...]
+    schema_version: str = "1.0"
+    source_adapter: str = "source"
+    target_adapter: str = "target"
 
     @classmethod
     def start_timestamp(cls) -> str:
@@ -145,8 +148,13 @@ class BenchmarkReport:
 
     def to_dict(self) -> dict[str, Any]:
         return {
+            "schema_version": self.schema_version,
             "project": self.project,
             "status": self.status,
+            "adapters": {
+                "source": self.source_adapter,
+                "target": self.target_adapter,
+            },
             "started_at": self.started_at,
             "finished_at": self.finished_at,
             "migration_components": list(self.migration_components),
