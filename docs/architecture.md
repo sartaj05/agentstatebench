@@ -29,6 +29,8 @@ CI can use `--min-pass-rate` and `--max-failures` as quality gates. The JSON rep
 
 Migration summaries list changed state components and whether migration was applied. Use `agentstatebench test --dry-run-migration` to inspect the planned migration without mutating the target adapter.
 
+Use repeated `--redact-memory key` options to replace selected memory values with `[REDACTED]` in persisted reports and history. Redaction is applied at serialization time, leaving adapter state untouched.
+
 ## Adapter contract
 
 An adapter implements four operations:

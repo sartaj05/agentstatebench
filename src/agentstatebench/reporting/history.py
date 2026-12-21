@@ -14,7 +14,12 @@ def _history_filename(report: BenchmarkReport) -> str:
     return f"{timestamp}-{report.status}.json"
 
 
-def save_history(report: BenchmarkReport, directory: str | Path) -> Path:
+def save_history(
+    report: BenchmarkReport,
+    directory: str | Path,
+    *,
+    redact_memory_keys: tuple[str, ...] = (),
+) -> Path:
     """Save a report in a directory, adding a numeric suffix on collision."""
 
     history_dir = Path(directory)
@@ -24,7 +29,7 @@ def save_history(report: BenchmarkReport, directory: str | Path) -> Path:
     while target.exists():
         target = history_dir / f"{target.stem}-{suffix}.json"
         suffix += 1
-    return write_json_report(report, target)
+    return write_json_report(report, target, redact_memory_keys=redact_memory_keys)
 
 
 def list_history(directory: str | Path) -> tuple[Path, ...]:

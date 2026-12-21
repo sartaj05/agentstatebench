@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from enum import StrEnum
@@ -36,9 +37,14 @@ class StateSnapshot:
     permissions: tuple[str, ...] = ()
     tools: tuple[str, ...] = ()
 
-    def to_dict(self) -> dict[str, Any]:
+    def to_dict(self, *, redact_memory_keys: Iterable[str] = ()) -> dict[str, Any]:
+        redact_keys = set(redact_memory_keys)
+        memories = {
+            key: "[REDACTED]" if key in redact_keys else value
+            for key, value in sorted(self.memories.items())
+        }
         return {
-            "memories": dict(sorted(self.memories.items())),
+            "memories": memories,
             "permissions": list(self.permissions),
             "tools": list(self.tools),
         }
@@ -99,10 +105,10 @@ class AgentObservation:
     token_count: int | None = None
     error: str | None = None
 
-    def to_dict(self) -> dict[str, Any]:
+    def to_dict(self, *, redact_memory_keys: Iterable[str] = ()) -> dict[str, Any]:
         return {
             "output": self.output,
-            "state": self.state.to_dict(),
+            "state": self.state.to_dict(redact_memory_keys=redact_memory_keys),
             "tool_calls": list(self.tool_calls),
             "latency_ms": round(self.latency_ms, 3),
             "token_count": self.token_count,
@@ -123,7 +129,7 @@ class ScenarioComparison:
     tags: tuple[str, ...] = ()
     issues: tuple["ComparisonIssue", ...] = ()
 
-    def to_dict(self) -> dict[str, Any]:
+    def to_dict(self, *, redact_memory_keys: Iterable[str] = ()) -> dict[str, Any]:
         return {
             "scenario_id": self.scenario_id,
             "category": self.category.value,
@@ -131,8 +137,8 @@ class ScenarioComparison:
             "differences": list(self.differences),
             "tags": list(self.tags),
             "issues": [issue.to_dict() for issue in self.issues],
-            "source": self.source.to_dict(),
-            "target": self.target.to_dict(),
+            "source": self.source.to_dict(redact_memory_keys=redact_memory_keys),
+            "target": self.target.to_dict(redact_memory_keys=redact_memory_keys),
         }
 
 
@@ -189,7 +195,7 @@ class BenchmarkReport:
         passed = sum(comparison.passed for comparison in self.comparisons)
         return {"total": total, "passed": passed, "failed": total - passed}
 
-    def to_dict(self) -> dict[str, Any]:
+    def to_dict(self, *, redact_memory_keys: Iterable[str] = ()) -> dict[str, Any]:
         return {
             "schema_version": self.schema_version,
             "project": self.project,
@@ -204,6 +210,9 @@ class BenchmarkReport:
             "migration": dict(self.migration),
             "summary": self.summary(),
             "metrics": dict(self.metrics),
-            "comparisons": [comparison.to_dict() for comparison in self.comparisons],
+            "comparisons": [
+                comparison.to_dict(redact_memory_keys=redact_memory_keys)
+                for comparison in self.comparisons
+            ],
         }
 

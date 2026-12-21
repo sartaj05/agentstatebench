@@ -75,6 +75,13 @@ def _parser() -> argparse.ArgumentParser:
         action="store_true",
         help="report state changes without importing state into the target",
     )
+    test_parser.add_argument(
+        "--redact-memory",
+        dest="redact_memory",
+        action="append",
+        default=[],
+        help="redact this memory key in saved reports; repeat for multiple keys",
+    )
 
     report_parser = subparsers.add_parser("report", help="render a saved benchmark report")
     report_parser.add_argument("path", nargs="?", default="reports/benchmark.json")
@@ -125,11 +132,20 @@ def _test(args: argparse.Namespace) -> int:
         apply_migration=not args.dry_run_migration,
         dry_run=args.dry_run_migration,
     ).run()
-    output_path = write_json_report(report, args.output)
-    print(render_text(report.to_dict()))
+    redact_memory_keys = tuple(args.redact_memory)
+    output_path = write_json_report(
+        report,
+        args.output,
+        redact_memory_keys=redact_memory_keys,
+    )
+    print(render_text(report.to_dict(redact_memory_keys=redact_memory_keys)))
     print(f"\nSaved JSON report: {output_path}")
     if args.history:
-        history_path = save_history(report, args.history)
+        history_path = save_history(
+            report,
+            args.history,
+            redact_memory_keys=redact_memory_keys,
+        )
         print(f"Archived report: {history_path}")
     gate_passed, gate_reasons = evaluate_quality_gate(
         report,
