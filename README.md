@@ -148,6 +148,8 @@ ruff check .
 
 To integrate a real agent, implement the `AgentAdapter` protocol in `src/agentstatebench/adapters/` and extend the adapter factory. See [docs/architecture.md](docs/architecture.md).
 
+CI runs the local example benchmark and uploads JSON, JUnit, and history reports as build artifacts.
+
 ## Roadmap
 
 - [x] Foundation package, config, local adapter, runner, and reports.

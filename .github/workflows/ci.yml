@@ -22,4 +22,10 @@ jobs:
       - run: python -m pip install -e ".[dev]"
       - run: ruff check .
       - run: python -m pytest
+      - run: agentstatebench test examples/local-benchmark.json --output reports/benchmark.json --history reports/history
+      - run: agentstatebench report reports/benchmark.json --format junit --output reports/benchmark.xml
+      - uses: actions/upload-artifact@v4
+        with:
+          name: agentstatebench-reports-${{ matrix.python-version }}
+          path: reports/
 
