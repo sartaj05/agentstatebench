@@ -16,6 +16,8 @@ All notable changes to AgentStateBench are documented here.
   diffs, stable issue codes, and stronger report validation.
 - Added adapter fingerprints, state import/export redaction, namespace-aware mock memory, and
   CSV diagnostics for config, listing, doctor, history, compare, and quality commands.
+- Added stdout report streaming, duration and pass-rate fields, performance summaries, and
+  pass-rate history columns.
 
 ## 0.1.0
 

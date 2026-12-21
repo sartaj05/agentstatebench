@@ -82,6 +82,7 @@ Run the benchmark and write a JSON report:
 
 ```powershell
 agentstatebench test
+agentstatebench test --output -
 ```
 
 Render the saved report:
@@ -96,6 +97,7 @@ agentstatebench report --format csv --output reports/benchmark.csv
 agentstatebench list --format csv
 agentstatebench validate-report reports/benchmark.json --strict
 agentstatebench quality reports/benchmark.json --min-pass-rate 1 --max-failures 0
+agentstatebench quality reports/benchmark.json --format csv
 agentstatebench compare reports/benchmark.json reports/previous.json --fail-on-regression
 agentstatebench export-state agentstatebench.json --output reports/source-state.json
 agentstatebench import-state agentstatebench.json reports/source-state.json --adapter target
@@ -104,6 +106,9 @@ agentstatebench import-state agentstatebench.json reports/source-state.json --ad
 For automation, `agentstatebench test` also supports `--quiet`, `--format json` or
 `--format jsonl`, `--fail-fast`, `--isolate-scenarios`, `--repeat`, and direct baseline
 comparison with `--baseline latest --baseline-history reports/history`.
+
+Saved reports include a unique run ID, pass rate, elapsed duration, latency percentiles,
+retry metrics, and structured issue codes. Use `--output -` to stream a JSON report to stdout.
 
 The same commands work without installing the console script:
 
