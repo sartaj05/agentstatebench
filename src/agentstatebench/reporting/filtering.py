@@ -15,6 +15,7 @@ def filter_report(
     exclude_scenario_ids: tuple[str, ...] = (),
     exclude_tags: tuple[str, ...] = (),
     limit: int | None = None,
+    sort_by: str | None = None,
 ) -> dict:
     """Return a filtered report copy with consistent summaries and metrics."""
 
@@ -26,6 +27,15 @@ def filter_report(
         raise ValueError("Report status filter must be 'passed' or 'failed'")
     if limit is not None and limit < 1:
         raise ValueError("Report limit must be at least 1")
+    if sort_by not in {
+        None,
+        "scenario",
+        "category",
+        "status",
+        "source-latency",
+        "target-latency",
+    }:
+        raise ValueError("Unsupported report sort field")
     comparisons = [
         comparison
         for comparison in report.get("comparisons", [])
@@ -36,6 +46,24 @@ def filter_report(
         and comparison.get("scenario_id") not in excluded_ids
         and not excluded_tags.intersection(comparison.get("tags", []))
     ]
+    if sort_by == "scenario":
+        comparisons.sort(key=lambda item: str(item.get("scenario_id", "")))
+    elif sort_by == "category":
+        comparisons.sort(
+            key=lambda item: (
+                str(item.get("category", "")),
+                str(item.get("scenario_id", "")),
+            )
+        )
+    elif sort_by == "status":
+        comparisons.sort(
+            key=lambda item: (bool(item.get("passed")), str(item.get("scenario_id", "")))
+        )
+    elif sort_by in {"source-latency", "target-latency"}:
+        adapter = sort_by.split("-", 1)[0]
+        comparisons.sort(
+            key=lambda item: float(item.get(adapter, {}).get("latency_ms", 0) or 0)
+        )
     if limit is not None:
         comparisons = comparisons[:limit]
     if not comparisons:

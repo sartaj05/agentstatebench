@@ -194,6 +194,10 @@ def _parser() -> argparse.ArgumentParser:
     )
     report_parser.add_argument("--status", choices=("passed", "failed"))
     report_parser.add_argument("--limit", type=int, help="render at most this many scenarios")
+    report_parser.add_argument(
+        "--sort",
+        choices=("scenario", "category", "status", "source-latency", "target-latency"),
+    )
     report_parser.add_argument("--scenario", dest="scenario_ids", action="append", default=[])
     report_parser.add_argument("--tag", dest="tags", action="append", default=[])
     report_parser.add_argument(
@@ -481,6 +485,7 @@ def _report(args: argparse.Namespace) -> int:
         args.category
         or args.status
         or args.limit is not None
+        or args.sort
         or args.scenario_ids
         or args.tags
         or args.excluded_scenario_ids
@@ -491,6 +496,7 @@ def _report(args: argparse.Namespace) -> int:
             category=args.category,
             status=args.status,
             limit=args.limit,
+            sort_by=args.sort,
             scenario_ids=tuple(args.scenario_ids),
             tags=tuple(args.tags),
             exclude_scenario_ids=tuple(args.excluded_scenario_ids),
