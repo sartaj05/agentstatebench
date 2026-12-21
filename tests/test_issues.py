@@ -26,7 +26,7 @@ def test_comparison_exposes_structured_error_issue() -> None:
     assert not result.passed
     assert data["issues"] == [
         {
-            "code": "behavior.difference",
+            "code": "behavior.output_mismatch",
             "message": "target output 'blocked' does not match exact expected 'ready'",
             "severity": "error",
         }

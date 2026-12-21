@@ -65,6 +65,24 @@ def _append_memory_diff(
         differences.append(f"memory values changed: {changed!r}")
 
 
+def _issue_code(category: TestCategory, difference: str) -> str:
+    if "execution failed" in difference:
+        suffix = "execution_error"
+    elif "does not match" in difference:
+        suffix = "output_mismatch"
+    elif "state differs" in difference or "keys " in difference or "values changed" in difference:
+        suffix = "state_drift"
+    elif "policy" in difference or "required" in difference or "forbidden" in difference:
+        suffix = "policy_violation"
+    elif "tool calls differ" in difference or "tools differ" in difference:
+        suffix = "tool_drift"
+    elif "latency" in difference or "token count" in difference:
+        suffix = "performance_budget"
+    else:
+        suffix = "difference"
+    return f"{category.value}.{suffix}"
+
+
 def compare_observations(
     scenario: Scenario,
     source: AgentObservation,
@@ -234,7 +252,7 @@ def compare_observations(
         description=scenario.description,
         issues=tuple(
             ComparisonIssue(
-                code=f"{category.value}.difference",
+                code=_issue_code(category, difference),
                 message=difference,
                 severity=(
                     IssueSeverity.WARNING
