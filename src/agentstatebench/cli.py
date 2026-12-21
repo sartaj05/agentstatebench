@@ -9,10 +9,15 @@ from pathlib import Path
 from typing import Sequence
 
 from .adapters.factory import build_adapter
-from .config import load_config, write_default_config
+from .config import load_config, select_scenarios, write_default_config
+from .models import TestCategory
+from .quality import evaluate_quality_gate
 from .reporting.console import render_text
+from .reporting.history import list_history, load_history, save_history
 from .reporting.html import render_html
 from .reporting.json import read_json_report, write_json_report
+from .reporting.junit import render_junit
+from .reporting.markdown import render_markdown
 from .runner import BenchmarkRunner
 
 
@@ -32,11 +37,45 @@ def _parser() -> argparse.ArgumentParser:
     test_parser = subparsers.add_parser("test", help="run source-versus-target scenarios")
     test_parser.add_argument("path", nargs="?", default="agentstatebench.json")
     test_parser.add_argument("--output", default="reports/benchmark.json")
+    test_parser.add_argument(
+        "--category",
+        choices=tuple(category.value for category in TestCategory),
+        help="run only scenarios in this category",
+    )
+    test_parser.add_argument(
+        "--scenario",
+        dest="scenario_ids",
+        action="append",
+        default=[],
+        help="run a scenario by id; repeat for multiple ids",
+    )
+    test_parser.add_argument(
+        "--history",
+        help="also archive the report in this directory",
+    )
+    test_parser.add_argument(
+        "--min-pass-rate",
+        type=float,
+        help="fail if the passed-scenario ratio is below this value (0 to 1)",
+    )
+    test_parser.add_argument(
+        "--max-failures",
+        type=int,
+        help="fail if more than this number of scenarios fail",
+    )
 
     report_parser = subparsers.add_parser("report", help="render a saved benchmark report")
     report_parser.add_argument("path", nargs="?", default="reports/benchmark.json")
-    report_parser.add_argument("--format", choices=("text", "json", "html"), default="text")
-    report_parser.add_argument("--output", help="write HTML to this path when format=html")
+    report_parser.add_argument(
+        "--format",
+        choices=("text", "json", "html", "markdown", "junit"),
+        default="text",
+    )
+    report_parser.add_argument("--output", help="write the rendered report to this path")
+
+    history_parser = subparsers.add_parser("history", help="list archived benchmark reports")
+    history_parser.add_argument("path", nargs="?", default="reports/history")
+    history_parser.add_argument("--limit", type=int, default=10)
 
     return parser
 
@@ -57,19 +96,36 @@ def _config(args: argparse.Namespace) -> int:
 
 def _test(args: argparse.Namespace) -> int:
     config = load_config(args.path)
+    scenarios = select_scenarios(
+        config.scenarios,
+        category=args.category,
+        scenario_ids=tuple(args.scenario_ids),
+    )
     source = build_adapter(config.source, name="source")
     target = build_adapter(config.target, name="target")
     report = BenchmarkRunner(
         source,
         target,
-        config.scenarios,
+        scenarios,
         project=config.project,
         migration_components=config.migration_components,
     ).run()
     output_path = write_json_report(report, args.output)
     print(render_text(report.to_dict()))
     print(f"\nSaved JSON report: {output_path}")
-    return 0 if report.passed else 1
+    if args.history:
+        history_path = save_history(report, args.history)
+        print(f"Archived report: {history_path}")
+    gate_passed, gate_reasons = evaluate_quality_gate(
+        report,
+        min_pass_rate=args.min_pass_rate,
+        max_failures=args.max_failures,
+    )
+    if args.min_pass_rate is not None or args.max_failures is not None:
+        print(f"\nQuality gate: {'PASSED' if gate_passed else 'FAILED'}")
+        for reason in gate_reasons:
+            print(f"  - {reason}")
+    return 0 if report.passed and gate_passed else 1
 
 
 def _report(args: argparse.Namespace) -> int:
@@ -81,14 +137,56 @@ def _report(args: argparse.Namespace) -> int:
         output_path.parent.mkdir(parents=True, exist_ok=True)
         output_path.write_text(render_html(report), encoding="utf-8")
         print(f"Saved HTML report: {output_path}")
+    elif args.format == "markdown":
+        rendered = render_markdown(report)
+        if args.output:
+            output_path = Path(args.output)
+            output_path.parent.mkdir(parents=True, exist_ok=True)
+            output_path.write_text(rendered, encoding="utf-8")
+            print(f"Saved Markdown report: {output_path}")
+        else:
+            print(rendered, end="")
+    elif args.format == "junit":
+        rendered = render_junit(report)
+        if args.output:
+            output_path = Path(args.output)
+            output_path.parent.mkdir(parents=True, exist_ok=True)
+            output_path.write_text(rendered, encoding="utf-8")
+            print(f"Saved JUnit report: {output_path}")
+        else:
+            print(rendered, end="")
     else:
         print(render_text(report))
     return 0
 
 
+def _history(args: argparse.Namespace) -> int:
+    if args.limit < 1:
+        raise ValueError("history --limit must be at least 1")
+    paths = list_history(args.path)[: args.limit]
+    if not paths:
+        print(f"No benchmark history found in {args.path}")
+        return 0
+    for path in paths:
+        report = load_history(path)
+        summary = report.get("summary", {})
+        print(
+            f"{path.name}: {str(report.get('status', 'unknown')).upper()} "
+            f"{summary.get('passed', 0)}/{summary.get('total', 0)} "
+            f"{report.get('project', 'Unknown')}"
+        )
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     args = _parser().parse_args(argv)
-    handlers = {"init": _init, "config": _config, "test": _test, "report": _report}
+    handlers = {
+        "init": _init,
+        "config": _config,
+        "test": _test,
+        "report": _report,
+        "history": _history,
+    }
     try:
         return handlers[args.command](args)
     except (FileExistsError, FileNotFoundError, ValueError, json.JSONDecodeError) as exc:

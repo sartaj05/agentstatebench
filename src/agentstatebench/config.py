@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from .models import Scenario
+from .models import Scenario, TestCategory
 
 
 @dataclass(frozen=True)
@@ -72,6 +72,32 @@ def load_config(path: str | Path) -> BenchmarkConfig:
     if not isinstance(data, dict):
         raise ValueError("Benchmark config must contain a JSON object")
     return BenchmarkConfig.from_dict(data)
+
+
+def select_scenarios(
+    scenarios: tuple[Scenario, ...],
+    *,
+    category: str | None = None,
+    scenario_ids: tuple[str, ...] = (),
+) -> tuple[Scenario, ...]:
+    """Select scenarios by category and/or id while preserving config order."""
+
+    selected_category = TestCategory(category.lower()) if category is not None else None
+    requested_ids = set(scenario_ids)
+    available_ids = {scenario.id for scenario in scenarios}
+    missing_ids = sorted(requested_ids - available_ids)
+    if missing_ids:
+        raise ValueError(f"Unknown scenario id(s): {', '.join(missing_ids)}")
+
+    selected = tuple(
+        scenario
+        for scenario in scenarios
+        if (selected_category is None or scenario.category is selected_category)
+        and (not requested_ids or scenario.id in requested_ids)
+    )
+    if not selected:
+        raise ValueError("Scenario filters matched no scenarios")
+    return selected
 
 
 def default_config() -> dict[str, Any]:

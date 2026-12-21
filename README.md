@@ -88,6 +88,8 @@ Render the saved report:
 ```powershell
 agentstatebench report
 agentstatebench report --format html --output reports/benchmark.html
+agentstatebench report --format markdown --output reports/benchmark.md
+agentstatebench report --format junit --output reports/benchmark.xml
 ```
 
 The same commands work without installing the console script:

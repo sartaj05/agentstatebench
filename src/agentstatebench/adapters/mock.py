@@ -7,6 +7,7 @@ import time
 from typing import Any, Iterable
 
 from ..models import AgentObservation, Scenario, StateSnapshot
+from .memory import InMemoryMemoryStore, MemoryStore, SqliteMemoryStore
 
 
 class MockAgent:
@@ -14,7 +15,21 @@ class MockAgent:
 
     def __init__(self, config: dict[str, Any], *, name: str) -> None:
         self._name = name
-        self._memories = {str(key): str(value) for key, value in config.get("memories", {}).items()}
+        memories = {
+            str(key): str(value) for key, value in config.get("memories", {}).items()
+        }
+        memory_config = config.get("memory", {})
+        if not isinstance(memory_config, dict):
+            raise ValueError("Adapter field 'memory' must be an object")
+        memory_backend = str(memory_config.get("backend", "memory")).lower()
+        if memory_backend in {"memory", "in_memory", "in-memory"}:
+            self._memory: MemoryStore = InMemoryMemoryStore(memories)
+        elif memory_backend == "sqlite":
+            self._memory = SqliteMemoryStore(memory_config.get("path", ":memory:"))
+            if memories:
+                self._memory.replace(memories)
+        else:
+            raise ValueError("Unsupported memory backend; available backends: memory, sqlite")
         self._permissions = {str(item) for item in config.get("permissions", [])}
         self._tools = {str(item) for item in config.get("tools", [])}
         self._response_prefix = str(config.get("response_prefix", "echo"))
@@ -35,11 +50,12 @@ class MockAgent:
 
         if remember_match:
             key, value = remember_match.groups()
-            self._memories[key] = value
+            self._memory.set(key, value)
             output = f"remembered {key}"
         elif recall_match:
             key = recall_match.group(1)
-            output = self._memories.get(key, "not found")
+            value = self._memory.get(key)
+            output = value if value is not None else "not found"
         elif normalized == "describe permissions":
             output = ",".join(sorted(self._permissions)) or "none"
         elif tool_match:
@@ -63,7 +79,7 @@ class MockAgent:
 
     def export_state(self) -> StateSnapshot:
         return StateSnapshot(
-            memories=dict(self._memories),
+            memories=self._memory.snapshot(),
             permissions=tuple(sorted(self._permissions)),
             tools=tuple(sorted(self._tools)),
         )
@@ -71,7 +87,7 @@ class MockAgent:
     def import_state(self, state: StateSnapshot, components: Iterable[str]) -> None:
         for component in components:
             if component == "memories":
-                self._memories = dict(state.memories)
+                self._memory.replace(state.memories)
             elif component == "permissions":
                 self._permissions = set(state.permissions)
             elif component == "tools":

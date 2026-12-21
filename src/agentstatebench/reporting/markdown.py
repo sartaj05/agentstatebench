@@ -1,0 +1,31 @@
+"""Markdown rendering for benchmark reports."""
+
+from __future__ import annotations
+
+from typing import Any
+
+
+def _cell(value: str) -> str:
+    return value.replace("|", "\\|").replace("\n", " ")
+
+
+def render_markdown(report: dict[str, Any]) -> str:
+    summary = report.get("summary", {})
+    lines = [
+        f"# {report.get('project', 'AgentStateBench report')}",
+        "",
+        f"**Status:** {str(report.get('status', 'unknown')).upper()}",
+        f"**Results:** {summary.get('passed', 0)}/{summary.get('total', 0)} passed",
+        "",
+        "| Scenario | Category | Status | Differences |",
+        "| --- | --- | --- | --- |",
+    ]
+    for comparison in report.get("comparisons", []):
+        status = "PASS" if comparison.get("passed") else "FAIL"
+        differences = "; ".join(str(item) for item in comparison.get("differences", []))
+        lines.append(
+            f"| {_cell(str(comparison.get('scenario_id', '')))} | "
+            f"{_cell(str(comparison.get('category', '')))} | {status} | {_cell(differences)} |"
+        )
+    return "\n".join(lines) + "\n"
+

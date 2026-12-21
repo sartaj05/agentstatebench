@@ -1,0 +1,37 @@
+import pytest
+
+from agentstatebench.adapters.mock import MockAgent
+from agentstatebench.config import default_config
+from agentstatebench.models import Scenario
+from agentstatebench.quality import evaluate_quality_gate
+from agentstatebench.runner import BenchmarkRunner
+
+
+def _report_with_permission_drift():
+    config = default_config()
+    config["target"]["permissions"] = []
+    scenarios = tuple(Scenario.from_dict(item) for item in config["scenarios"])
+    return BenchmarkRunner(
+        MockAgent(config["source"], name="source"),
+        MockAgent(config["target"], name="target"),
+        scenarios,
+    ).run()
+
+
+def test_quality_gate_reports_threshold_failures() -> None:
+    passed, reasons = evaluate_quality_gate(
+        _report_with_permission_drift(),
+        min_pass_rate=1.0,
+        max_failures=0,
+    )
+
+    assert not passed
+    assert len(reasons) == 2
+
+
+def test_quality_gate_validates_threshold_values() -> None:
+    with pytest.raises(ValueError, match="between 0 and 1"):
+        evaluate_quality_gate(_report_with_permission_drift(), min_pass_rate=1.1)
+    with pytest.raises(ValueError, match="at least 0"):
+        evaluate_quality_gate(_report_with_permission_drift(), max_failures=-1)
+
