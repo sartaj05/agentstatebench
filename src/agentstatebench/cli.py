@@ -76,6 +76,20 @@ def _parser() -> argparse.ArgumentParser:
         help="run scenarios containing this tag; repeat to require multiple tags",
     )
     test_parser.add_argument(
+        "--exclude-scenario",
+        dest="excluded_scenario_ids",
+        action="append",
+        default=[],
+        help="skip a scenario by id; repeat for multiple ids",
+    )
+    test_parser.add_argument(
+        "--exclude-tag",
+        dest="excluded_tags",
+        action="append",
+        default=[],
+        help="skip scenarios containing this tag; repeat for multiple tags",
+    )
+    test_parser.add_argument(
         "--history",
         help="also archive the report in this directory",
     )
@@ -267,6 +281,8 @@ def _test(args: argparse.Namespace) -> int:
         category=args.category,
         scenario_ids=tuple(args.scenario_ids),
         tags=tuple(args.tags),
+        exclude_scenario_ids=tuple(args.excluded_scenario_ids),
+        exclude_tags=tuple(args.excluded_tags),
     )
     source = build_adapter(config.source, name="source")
     target = build_adapter(config.target, name="target")

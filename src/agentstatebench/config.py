@@ -120,16 +120,23 @@ def select_scenarios(
     category: str | None = None,
     scenario_ids: tuple[str, ...] = (),
     tags: tuple[str, ...] = (),
+    exclude_scenario_ids: tuple[str, ...] = (),
+    exclude_tags: tuple[str, ...] = (),
 ) -> tuple[Scenario, ...]:
     """Select scenarios by category, id, and required tags."""
 
     selected_category = TestCategory(category.lower()) if category is not None else None
     requested_ids = set(scenario_ids)
     requested_tags = set(tags)
+    excluded_ids = set(exclude_scenario_ids)
+    excluded_tags = set(exclude_tags)
     available_ids = {scenario.id for scenario in scenarios}
     missing_ids = sorted(requested_ids - available_ids)
     if missing_ids:
         raise ValueError(f"Unknown scenario id(s): {', '.join(missing_ids)}")
+    missing_excluded_ids = sorted(excluded_ids - available_ids)
+    if missing_excluded_ids:
+        raise ValueError(f"Unknown excluded scenario id(s): {', '.join(missing_excluded_ids)}")
 
     selected = tuple(
         scenario
@@ -137,6 +144,8 @@ def select_scenarios(
         if (selected_category is None or scenario.category is selected_category)
         and (not requested_ids or scenario.id in requested_ids)
         and requested_tags.issubset(set(scenario.tags))
+        and scenario.id not in excluded_ids
+        and not excluded_tags.intersection(scenario.tags)
     )
     if not selected:
         raise ValueError("Scenario filters matched no scenarios")
