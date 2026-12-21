@@ -49,6 +49,9 @@ def render_html(report: dict[str, Any]) -> str:
 </head>
 <body>
   <h1>{escape(str(report.get('project', 'AgentStateBench report')))}</h1>
+  <p>Run ID: <code>{escape(str(report.get('run_id', 'unknown')))}</code></p>
+  <p>Adapters: <code>{escape(str(report.get('adapters', {}).get('source', 'source')))}</code>
+    &rarr; <code>{escape(str(report.get('adapters', {}).get('target', 'target')))}</code></p>
   <p>Status: <strong class={'pass' if report.get('status') == 'passed' else 'fail'}>
     {escape(str(report.get('status', 'unknown')).upper())}</strong></p>
   <div class="summary">

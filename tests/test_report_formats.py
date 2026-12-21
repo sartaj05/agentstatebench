@@ -3,6 +3,7 @@ from xml.etree.ElementTree import fromstring
 from agentstatebench.adapters.mock import MockAgent
 from agentstatebench.config import default_config
 from agentstatebench.models import Scenario
+from agentstatebench.reporting.html import render_html
 from agentstatebench.reporting.junit import render_junit
 from agentstatebench.reporting.markdown import render_markdown
 from agentstatebench.runner import BenchmarkRunner
@@ -34,6 +35,14 @@ def test_console_report_contains_run_id() -> None:
 
     report = _report_dict()
     assert f"Run ID: {report['run_id']}" in render_text(report)
+
+
+def test_html_report_contains_run_id_and_adapters() -> None:
+    report = _report_dict()
+    html = render_html(report)
+
+    assert report["run_id"] in html
+    assert "source" in html and "target" in html
 
 
 def test_junit_report_is_valid_xml() -> None:
