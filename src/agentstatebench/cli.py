@@ -506,6 +506,7 @@ def _history(args: argparse.Namespace) -> int:
         entries.append(
             {
                 "file": path.name,
+                "run_id": report.get("run_id"),
                 "project": report.get("project", "Unknown"),
                 "status": report.get("status", "unknown"),
                 "finished_at": report.get("finished_at"),

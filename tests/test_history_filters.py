@@ -42,3 +42,4 @@ def test_history_can_filter_by_status_and_project(tmp_path, capsys) -> None:
     entries = json.loads(capsys.readouterr().out)
     assert len(entries) == 1
     assert entries[0]["status"] == "passed"
+    assert entries[0]["run_id"]
