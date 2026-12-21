@@ -17,4 +17,5 @@ def test_report_includes_schema_version_and_adapter_names() -> None:
 
     assert data["schema_version"] == "1.0"
     assert data["adapters"] == {"source": "source-mock", "target": "target-mock"}
+    assert data["pass_rate"] == 1.0
 

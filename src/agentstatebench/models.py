@@ -322,6 +322,7 @@ class BenchmarkReport:
             "migration": dict(self.migration),
             "migration_error": self.migration_error,
             "summary": self.summary(),
+            "pass_rate": round(self.pass_rate, 3),
             "categories": self.category_summary(),
             "issues": self.issue_summary(),
             "metrics": dict(self.metrics),

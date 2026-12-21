@@ -44,6 +44,7 @@ def filter_report(
         "passed": passed,
         "failed": len(comparisons) - passed,
     }
+    filtered["pass_rate"] = round(passed / len(comparisons), 3)
     categories: dict[str, dict[str, int]] = {}
     issue_severity = {"info": 0, "warning": 0, "error": 0}
     issue_total = 0
