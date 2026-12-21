@@ -179,7 +179,7 @@ class BenchmarkRunner:
 
         comparisons: list[ScenarioComparison] = []
         stop_after_failure = False
-        for _ in range(self.repeat):
+        for iteration in range(1, self.repeat + 1):
             for scenario in self.scenarios:
                 if self.isolate_scenarios:
                     self.source.import_state(source_state, _STATE_COMPONENTS)
@@ -187,6 +187,7 @@ class BenchmarkRunner:
                 source_observation = _run_adapter(self.source, scenario)
                 target_observation = _run_adapter(self.target, scenario)
                 comparison = compare_observations(scenario, source_observation, target_observation)
+                comparison = replace(comparison, iteration=iteration)
                 comparisons.append(comparison)
                 if self.on_scenario is not None:
                     self.on_scenario(scenario, comparison)

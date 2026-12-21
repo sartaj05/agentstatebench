@@ -202,11 +202,13 @@ class ScenarioComparison:
     tags: tuple[str, ...] = ()
     issues: tuple["ComparisonIssue", ...] = ()
     description: str | None = None
+    iteration: int = 1
 
     def to_dict(self, *, redact_memory_keys: Iterable[str] = ()) -> dict[str, Any]:
         return {
             "scenario_id": self.scenario_id,
             "description": self.description,
+            "iteration": self.iteration,
             "category": self.category.value,
             "passed": self.passed,
             "differences": list(self.differences),

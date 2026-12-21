@@ -31,3 +31,4 @@ def test_test_command_repeats_selected_scenarios(tmp_path) -> None:
         "memory-recall",
         "memory-recall",
     ]
+    assert [item["iteration"] for item in report["comparisons"]] == [1, 2, 3]
