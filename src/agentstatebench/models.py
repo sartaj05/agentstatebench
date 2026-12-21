@@ -70,7 +70,7 @@ class StateSnapshot:
     def diff(self, other: "StateSnapshot") -> dict[str, Any]:
         """Return structured changes needed to move this snapshot to ``other``."""
 
-        memory_keys = set(self.memories) | set(other.memories)
+        memory_keys = set(self.memories) & set(other.memories)
         changed_memories = {
             key: {"before": self.memories.get(key), "after": other.memories.get(key)}
             for key in sorted(memory_keys)
