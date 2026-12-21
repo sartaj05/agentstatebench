@@ -37,3 +37,12 @@ def test_validate_report_checks_adapter_and_comparison_shapes() -> None:
 
     assert "adapters.source must be a non-empty string" in errors
     assert "comparison 0 passed must be a boolean" in errors
+
+
+def test_strict_validation_rejects_a_failed_report() -> None:
+    report = _report_dict()
+    report["status"] = "failed"
+
+    errors = validate_report(report, strict=True)
+
+    assert "strict validation requires a passed report" in errors

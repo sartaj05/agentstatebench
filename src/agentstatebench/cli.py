@@ -202,6 +202,9 @@ def _parser() -> argparse.ArgumentParser:
     )
     validate_parser.add_argument("path", nargs="?", default="reports/benchmark.json")
     validate_parser.add_argument("--format", choices=("text", "json"), default="text")
+    validate_parser.add_argument(
+        "--strict", action="store_true", help="require a passed report with no issues"
+    )
 
     compare_parser = subparsers.add_parser(
         "compare", help="compare a current report with a baseline report"
@@ -489,7 +492,7 @@ def _report(args: argparse.Namespace) -> int:
 
 def _validate_report(args: argparse.Namespace) -> int:
     report = read_json_report(args.path)
-    errors = validate_report(report)
+    errors = validate_report(report, strict=args.strict)
     if args.format == "json":
         print(json.dumps({"valid": not errors, "errors": list(errors)}, indent=2))
     elif errors:

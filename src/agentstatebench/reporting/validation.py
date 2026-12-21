@@ -17,7 +17,7 @@ _REQUIRED_ROOT_FIELDS = (
 )
 
 
-def validate_report(report: Any) -> tuple[str, ...]:
+def validate_report(report: Any, *, strict: bool = False) -> tuple[str, ...]:
     """Return human-readable validation errors for a serialized report."""
 
     errors: list[str] = []
@@ -27,6 +27,8 @@ def validate_report(report: Any) -> tuple[str, ...]:
     for field in _REQUIRED_ROOT_FIELDS:
         if field not in report:
             errors.append(f"missing required field: {field}")
+    if report.get("schema_version") != "1.0":
+        errors.append("schema_version must be '1.0'")
 
     if not isinstance(report.get("run_id"), str) or not report.get("run_id"):
         errors.append("run_id must be a non-empty string")
@@ -90,5 +92,12 @@ def validate_report(report: Any) -> tuple[str, ...]:
         isinstance(item, Mapping) and not item.get("passed") for item in comparisons
     ):
         errors.append("status is failed but all comparisons passed")
+
+    if strict:
+        if status != "passed":
+            errors.append("strict validation requires a passed report")
+        issues = report.get("issues", {})
+        if isinstance(issues, Mapping) and issues.get("total", 0) != 0:
+            errors.append("strict validation does not allow report issues")
 
     return tuple(errors)
