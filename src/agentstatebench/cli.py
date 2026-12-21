@@ -18,6 +18,7 @@ from .reporting.console import render_text
 from .reporting.history import list_history, load_history, save_history
 from .reporting.html import render_html
 from .reporting.json import read_json_report, write_json_report
+from .reporting.jsonl import records_from_dict
 from .reporting.junit import render_junit
 from .reporting.markdown import render_markdown
 from .runner import BenchmarkRunner
@@ -90,7 +91,7 @@ def _parser() -> argparse.ArgumentParser:
     report_parser.add_argument("path", nargs="?", default="reports/benchmark.json")
     report_parser.add_argument(
         "--format",
-        choices=("text", "json", "html", "markdown", "junit"),
+        choices=("text", "json", "jsonl", "html", "markdown", "junit"),
         default="text",
     )
     report_parser.add_argument("--output", help="write the rendered report to this path")
@@ -169,6 +170,14 @@ def _report(args: argparse.Namespace) -> int:
     report = read_json_report(args.path)
     if args.format == "json":
         print(json.dumps(report, indent=2))
+    elif args.format == "jsonl":
+        output_path = Path(args.output or "reports/benchmark.jsonl")
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        with output_path.open("w", encoding="utf-8") as handle:
+            for record in records_from_dict(report):
+                handle.write(json.dumps(record, separators=(",", ":")))
+                handle.write("\n")
+        print(f"Saved JSONL report: {output_path}")
     elif args.format == "html":
         output_path = Path(args.output or "reports/benchmark.html")
         output_path.parent.mkdir(parents=True, exist_ok=True)
