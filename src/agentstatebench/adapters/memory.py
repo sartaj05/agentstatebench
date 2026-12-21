@@ -40,6 +40,9 @@ class MemoryStore(Protocol):
     def items(self, namespace: str = "default") -> tuple[tuple[str, str], ...]:
         """Return memory items in deterministic key order."""
 
+    def namespaces(self) -> tuple[str, ...]:
+        """Return known namespaces in deterministic order."""
+
     def replace(self, values: Mapping[str, str], namespace: str = "default") -> None:
         """Replace the store contents with portable state."""
 
@@ -73,6 +76,9 @@ class InMemoryMemoryStore:
     def items(self, namespace: str = "default") -> tuple[tuple[str, str], ...]:
         values = self._values.setdefault(_namespace(namespace), {})
         return tuple((key, values[key]) for key in sorted(values))
+
+    def namespaces(self) -> tuple[str, ...]:
+        return tuple(sorted(self._values))
 
     def replace(self, values: Mapping[str, str], namespace: str = "default") -> None:
         self._values[_namespace(namespace)] = dict(values)
@@ -165,6 +171,12 @@ class SqliteMemoryStore:
             (_namespace(namespace),),
         ).fetchall()
         return tuple((str(key), str(value)) for key, value in rows)
+
+    def namespaces(self) -> tuple[str, ...]:
+        rows = self._connection.execute(
+            "SELECT DISTINCT namespace FROM memories ORDER BY namespace"
+        ).fetchall()
+        return tuple(str(row[0]) for row in rows)
 
     def replace(self, values: Mapping[str, str], namespace: str = "default") -> None:
         with self._connection:
