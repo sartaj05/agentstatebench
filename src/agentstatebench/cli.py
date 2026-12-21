@@ -151,7 +151,7 @@ def _parser() -> argparse.ArgumentParser:
     )
     test_parser.add_argument(
         "--format",
-        choices=("text", "json", "jsonl"),
+        choices=("text", "json", "jsonl", "csv"),
         default="text",
         help="format for normal command output",
     )
@@ -431,6 +431,8 @@ def _test(args: argparse.Namespace) -> int:
         elif args.format == "jsonl":
             for record in records_from_dict(report_data):
                 print(json.dumps(record, separators=(",", ":")))
+        elif args.format == "csv":
+            print(render_csv(report_data), end="")
         else:
             print(render_text(report_data))
             print(f"\nSaved JSON report: {output_path}")
