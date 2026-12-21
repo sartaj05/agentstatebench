@@ -23,7 +23,13 @@ jobs:
       - run: ruff check .
       - run: python -m pytest
       - run: agentstatebench test examples/local-benchmark.json --output reports/benchmark.json --history reports/history
+      - run: agentstatebench validate-report reports/benchmark.json
+      - run: agentstatebench report reports/benchmark.json --baseline latest --baseline-history reports/history --fail-on-regression
+      - run: agentstatebench report reports/benchmark.json --format jsonl --output reports/benchmark.jsonl
+      - run: agentstatebench report reports/benchmark.json --format csv --output reports/benchmark.csv
+      - run: agentstatebench report reports/benchmark.json --format markdown --output reports/benchmark.md
       - run: agentstatebench report reports/benchmark.json --format junit --output reports/benchmark.xml
+      - run: agentstatebench export-state examples/local-benchmark.json --output reports/source-state.json
       - uses: actions/upload-artifact@v4
         with:
           name: agentstatebench-reports-${{ matrix.python-version }}
