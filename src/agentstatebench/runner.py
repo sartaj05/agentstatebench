@@ -8,6 +8,7 @@ from typing import Callable
 
 from .comparison import compare_observations
 from .models import AgentObservation, BenchmarkReport, Scenario, ScenarioComparison, StateSnapshot
+from .reporting.metrics import latency_percentiles
 
 _STATE_COMPONENTS = ("memories", "permissions", "tools")
 
@@ -52,7 +53,7 @@ def _aggregate_metrics(comparisons: list[ScenarioComparison]) -> dict[str, float
     target_latency = sum(item.target.latency_ms for item in comparisons)
     source_tokens = sum(item.source.token_count or 0 for item in comparisons)
     target_tokens = sum(item.target.token_count or 0 for item in comparisons)
-    return {
+    metrics: dict[str, float | int] = {
         "scenario_count": count,
         "source_total_latency_ms": round(source_latency, 3),
         "target_total_latency_ms": round(target_latency, 3),
@@ -63,6 +64,17 @@ def _aggregate_metrics(comparisons: list[ScenarioComparison]) -> dict[str, float
         "source_error_count": sum(item.source.error is not None for item in comparisons),
         "target_error_count": sum(item.target.error is not None for item in comparisons),
     }
+    metrics.update(
+        {f"source_{key}": value for key, value in latency_percentiles(
+            item.source.latency_ms for item in comparisons
+        ).items()}
+    )
+    metrics.update(
+        {f"target_{key}": value for key, value in latency_percentiles(
+            item.target.latency_ms for item in comparisons
+        ).items()}
+    )
+    return metrics
 
 
 def _migration_summary(

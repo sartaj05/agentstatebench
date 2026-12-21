@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from .metrics import latency_percentiles
+
 
 def filter_report(
     report: dict,
@@ -56,6 +58,9 @@ def filter_report(
         prefix = f"{adapter_key}_"
         metrics[f"{prefix}total_latency_ms"] = round(sum(latencies), 3)
         metrics[f"{prefix}average_latency_ms"] = round(sum(latencies) / len(latencies), 3)
+        metrics.update(
+            {f"{prefix}{key}": value for key, value in latency_percentiles(latencies).items()}
+        )
         metrics[f"{prefix}total_tokens"] = sum(tokens)
         metrics[f"{prefix}error_count"] = sum(
             item.get(adapter_key, {}).get("error") is not None for item in comparisons
