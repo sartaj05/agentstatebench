@@ -51,7 +51,7 @@ class InMemoryMemoryStore:
     """Deterministic memory backend for local development and CI."""
 
     def __init__(self, initial: Mapping[str, str] | None = None) -> None:
-        self._values: dict[str, dict[str, str]] = {"default": {}}
+        self._values: dict[str, dict[str, str]] = {}
         if initial is not None:
             self.replace(initial)
 
