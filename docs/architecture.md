@@ -29,6 +29,8 @@ Adapter exceptions are captured as failed observations. The runner continues wit
 
 Run `agentstatebench doctor [config]` to validate both configured adapters and inspect their initial state counts before executing scenarios.
 
+Use `agentstatebench doctor --format json` for machine-readable adapter diagnostics.
+
 The runner closes adapters by default after a run. Pass `close_adapters=False` to `BenchmarkRunner` when an integration intentionally reuses an adapter instance across runs.
 
 State-import exceptions are captured as `migration_error`; the run still emits scenario diagnostics, but the overall report status is failed.

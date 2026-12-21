@@ -75,3 +75,15 @@ def test_cli_doctor_validates_configured_adapters(tmp_path, capsys) -> None:
     assert "Registered adapters: mock" in output
     assert "source: source" in output
 
+
+def test_cli_doctor_can_render_json(tmp_path, capsys) -> None:
+    config_path = tmp_path / "agentstatebench.json"
+    assert main(["init", str(config_path)]) == 0
+    capsys.readouterr()
+
+    assert main(["doctor", str(config_path), "--format", "json"]) == 0
+    data = json.loads(capsys.readouterr().out)
+
+    assert data["registered_adapters"] == ["mock"]
+    assert data["adapters"]["source"]["name"] == "source"
+

@@ -109,6 +109,7 @@ def _parser() -> argparse.ArgumentParser:
 
     doctor_parser = subparsers.add_parser("doctor", help="validate configured adapters")
     doctor_parser.add_argument("path", nargs="?", default="agentstatebench.json")
+    doctor_parser.add_argument("--format", choices=("text", "json"), default="text")
 
     return parser
 
@@ -262,14 +263,34 @@ def _doctor(args: argparse.Namespace) -> int:
     target = build_adapter(config.target, name="target")
     require_valid_adapter(source)
     require_valid_adapter(target)
-    print(f"Valid configuration: {args.path}")
-    print(f"Registered adapters: {', '.join(available_adapters())}")
+    adapter_data = {}
     for label, adapter in (("source", source), ("target", target)):
         state = adapter.export_state()
+        adapter_data[label] = {
+            "name": adapter.name,
+            "memories": len(state.memories),
+            "permissions": len(state.permissions),
+            "tools": len(state.tools),
+        }
+    if args.format == "json":
         print(
-            f"{label}: {adapter.name} "
-            f"memories={len(state.memories)} permissions={len(state.permissions)} "
-            f"tools={len(state.tools)}"
+            json.dumps(
+                {
+                    "config": args.path,
+                    "registered_adapters": list(available_adapters()),
+                    "adapters": adapter_data,
+                },
+                indent=2,
+            )
+        )
+        return 0
+    print(f"Valid configuration: {args.path}")
+    print(f"Registered adapters: {', '.join(available_adapters())}")
+    for label, data in adapter_data.items():
+        print(
+            f"{label}: {data['name']} "
+            f"memories={data['memories']} permissions={data['permissions']} "
+            f"tools={data['tools']}"
         )
     return 0
 
