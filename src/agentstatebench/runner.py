@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import datetime, timezone
 from typing import Callable
 
@@ -19,14 +20,24 @@ def _safe_state(adapter) -> StateSnapshot:
 
 
 def _run_adapter(adapter, scenario: Scenario) -> AgentObservation:
-    try:
-        return adapter.run(scenario)
-    except Exception as exc:
-        return AgentObservation(
-            output="",
-            state=_safe_state(adapter),
-            error=f"{type(exc).__name__}: {exc}",
-        )
+    retries = scenario.metadata.get("retries", 0)
+    if isinstance(retries, bool) or not isinstance(retries, int) or retries < 0:
+        raise ValueError(f"Scenario {scenario.id!r} retries must be a non-negative integer")
+    attempts = retries + 1
+    last_error: Exception | None = None
+    for attempt in range(1, attempts + 1):
+        try:
+            observation = adapter.run(scenario)
+            return replace(observation, attempts=attempt)
+        except Exception as exc:
+            last_error = exc
+    assert last_error is not None
+    return AgentObservation(
+        output="",
+        state=_safe_state(adapter),
+        error=f"{type(last_error).__name__}: {last_error}",
+        attempts=attempts,
+    )
 
 
 def _aggregate_metrics(comparisons: list[ScenarioComparison]) -> dict[str, float | int]:

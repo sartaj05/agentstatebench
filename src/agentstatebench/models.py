@@ -104,6 +104,7 @@ class AgentObservation:
     latency_ms: float = 0.0
     token_count: int | None = None
     error: str | None = None
+    attempts: int = 1
 
     def to_dict(self, *, redact_memory_keys: Iterable[str] = ()) -> dict[str, Any]:
         return {
@@ -113,6 +114,7 @@ class AgentObservation:
             "latency_ms": round(self.latency_ms, 3),
             "token_count": self.token_count,
             "error": self.error,
+            "attempts": self.attempts,
         }
 
 
