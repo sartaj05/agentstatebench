@@ -120,7 +120,9 @@ def _parser() -> argparse.ArgumentParser:
         choices=("text", "json", "jsonl", "csv", "html", "markdown", "junit"),
         default="text",
     )
-    report_parser.add_argument("--output", help="write the rendered report to this path")
+    report_parser.add_argument(
+        "--output", help="write the rendered report to this path; use '-' for stdout"
+    )
     report_parser.add_argument("--baseline", help="compare this report with a baseline JSON report")
     report_parser.add_argument(
         "--baseline-history",
@@ -306,28 +308,47 @@ def _report(args: argparse.Namespace) -> int:
             tags=tuple(args.tags),
         )
     if args.format == "json":
-        print(json.dumps(report, indent=2))
+        rendered = json.dumps(report, indent=2)
+        if args.output and args.output != "-":
+            output_path = Path(args.output)
+            output_path.parent.mkdir(parents=True, exist_ok=True)
+            output_path.write_text(rendered + "\n", encoding="utf-8")
+            print(f"Saved JSON report: {output_path}")
+        else:
+            print(rendered)
     elif args.format == "jsonl":
-        output_path = Path(args.output or "reports/benchmark.jsonl")
-        output_path.parent.mkdir(parents=True, exist_ok=True)
-        with output_path.open("w", encoding="utf-8") as handle:
-            for record in records_from_dict(report):
-                handle.write(json.dumps(record, separators=(",", ":")))
-                handle.write("\n")
-        print(f"Saved JSONL report: {output_path}")
+        rendered = "".join(
+            json.dumps(record, separators=(",", ":")) + "\n"
+            for record in records_from_dict(report)
+        )
+        if args.output == "-":
+            print(rendered, end="")
+        else:
+            output_path = Path(args.output or "reports/benchmark.jsonl")
+            output_path.parent.mkdir(parents=True, exist_ok=True)
+            output_path.write_text(rendered, encoding="utf-8")
+            print(f"Saved JSONL report: {output_path}")
     elif args.format == "csv":
-        output_path = Path(args.output or "reports/benchmark.csv")
-        output_path.parent.mkdir(parents=True, exist_ok=True)
-        output_path.write_text(render_csv(report), encoding="utf-8")
-        print(f"Saved CSV report: {output_path}")
+        rendered = render_csv(report)
+        if args.output == "-":
+            print(rendered, end="")
+        else:
+            output_path = Path(args.output or "reports/benchmark.csv")
+            output_path.parent.mkdir(parents=True, exist_ok=True)
+            output_path.write_text(rendered, encoding="utf-8")
+            print(f"Saved CSV report: {output_path}")
     elif args.format == "html":
-        output_path = Path(args.output or "reports/benchmark.html")
-        output_path.parent.mkdir(parents=True, exist_ok=True)
-        output_path.write_text(render_html(report), encoding="utf-8")
-        print(f"Saved HTML report: {output_path}")
+        rendered = render_html(report)
+        if args.output == "-":
+            print(rendered, end="")
+        else:
+            output_path = Path(args.output or "reports/benchmark.html")
+            output_path.parent.mkdir(parents=True, exist_ok=True)
+            output_path.write_text(rendered, encoding="utf-8")
+            print(f"Saved HTML report: {output_path}")
     elif args.format == "markdown":
         rendered = render_markdown(report)
-        if args.output:
+        if args.output and args.output != "-":
             output_path = Path(args.output)
             output_path.parent.mkdir(parents=True, exist_ok=True)
             output_path.write_text(rendered, encoding="utf-8")
@@ -336,7 +357,7 @@ def _report(args: argparse.Namespace) -> int:
             print(rendered, end="")
     elif args.format == "junit":
         rendered = render_junit(report)
-        if args.output:
+        if args.output and args.output != "-":
             output_path = Path(args.output)
             output_path.parent.mkdir(parents=True, exist_ok=True)
             output_path.write_text(rendered, encoding="utf-8")
