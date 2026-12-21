@@ -29,7 +29,7 @@ The initial rules are intentionally explicit:
 - `memory`: state dictionaries must match; an `expected` output is checked when supplied.
 - `behavior`: exact, `contains`, or `regex` matching can validate an `expected` output; without an expected value, normalized source and target outputs must match.
 - `permissions`: permission sets must match exactly and can declare `required_permissions` or `forbidden_permissions` policy fields.
-- `tools`: available tools and tool calls must match exactly.
+- `tools`: available tools and tool calls must match exactly and can declare required or forbidden tool policies.
 - `performance`: target latency must remain below the configured slowdown ratio.
 
 Approximate language evaluation can be added later as a separate evaluator so strict invariants remain strict.

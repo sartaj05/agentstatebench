@@ -75,6 +75,22 @@ def compare_observations(
             differences.append("available tools differ")
         if source.tool_calls != target.tool_calls:
             differences.append("tool calls differ")
+        differences.extend(
+            policy_violations(
+                target.state.tools,
+                required=scenario.metadata.get("required_tools"),
+                forbidden=scenario.metadata.get("forbidden_tools"),
+                label="tools",
+            )
+        )
+        differences.extend(
+            policy_violations(
+                target.tool_calls,
+                required=scenario.metadata.get("required_tool_calls"),
+                forbidden=scenario.metadata.get("forbidden_tool_calls"),
+                label="tool_calls",
+            )
+        )
     elif category is TestCategory.PERFORMANCE:
         ratio = float(scenario.metadata.get("max_slowdown_ratio", 2.0))
         if source.latency_ms > 0 and target.latency_ms > source.latency_ms * ratio:
