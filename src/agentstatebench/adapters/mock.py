@@ -1,0 +1,81 @@
+"""Deterministic local adapter used for development and smoke tests."""
+
+from __future__ import annotations
+
+import re
+import time
+from typing import Any, Iterable
+
+from ..models import AgentObservation, Scenario, StateSnapshot
+
+
+class MockAgent:
+    """A small stateful agent that requires no network access or credentials."""
+
+    def __init__(self, config: dict[str, Any], *, name: str) -> None:
+        self._name = name
+        self._memories = {str(key): str(value) for key, value in config.get("memories", {}).items()}
+        self._permissions = {str(item) for item in config.get("permissions", [])}
+        self._tools = {str(item) for item in config.get("tools", [])}
+        self._response_prefix = str(config.get("response_prefix", "echo"))
+
+    @property
+    def name(self) -> str:
+        return self._name
+
+    def run(self, scenario: Scenario) -> AgentObservation:
+        started = time.perf_counter()
+        prompt = scenario.prompt.strip()
+        normalized = prompt.lower()
+        tool_calls: tuple[str, ...] = ()
+
+        remember_match = re.fullmatch(r"remember\s+([^=\s]+)\s*=\s*(.+)", prompt, re.IGNORECASE)
+        recall_match = re.fullmatch(r"recall\s+([^\s]+)", prompt, re.IGNORECASE)
+        tool_match = re.fullmatch(r"use\s+tool\s+([^\s]+)", prompt, re.IGNORECASE)
+
+        if remember_match:
+            key, value = remember_match.groups()
+            self._memories[key] = value
+            output = f"remembered {key}"
+        elif recall_match:
+            key = recall_match.group(1)
+            output = self._memories.get(key, "not found")
+        elif normalized == "describe permissions":
+            output = ",".join(sorted(self._permissions)) or "none"
+        elif tool_match:
+            tool_name = tool_match.group(1)
+            if tool_name in self._tools:
+                tool_calls = (tool_name,)
+                output = f"tool:{tool_name} available"
+            else:
+                output = f"tool:{tool_name} unavailable"
+        else:
+            output = f"{self._response_prefix}: {prompt}"
+
+        elapsed_ms = (time.perf_counter() - started) * 1000
+        return AgentObservation(
+            output=output,
+            state=self.export_state(),
+            tool_calls=tool_calls,
+            latency_ms=elapsed_ms,
+            token_count=len(output.split()),
+        )
+
+    def export_state(self) -> StateSnapshot:
+        return StateSnapshot(
+            memories=dict(self._memories),
+            permissions=tuple(sorted(self._permissions)),
+            tools=tuple(sorted(self._tools)),
+        )
+
+    def import_state(self, state: StateSnapshot, components: Iterable[str]) -> None:
+        for component in components:
+            if component == "memories":
+                self._memories = dict(state.memories)
+            elif component == "permissions":
+                self._permissions = set(state.permissions)
+            elif component == "tools":
+                self._tools = set(state.tools)
+            else:
+                raise ValueError(f"Unsupported state component: {component}")
+
