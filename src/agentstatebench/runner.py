@@ -106,6 +106,7 @@ class BenchmarkRunner:
         apply_migration: bool = True,
         dry_run: bool = False,
         close_adapters: bool = True,
+        repeat: int = 1,
     ) -> None:
         self.source = source
         self.target = target
@@ -116,6 +117,9 @@ class BenchmarkRunner:
         self.apply_migration = apply_migration
         self.dry_run = dry_run
         self.close_adapters = close_adapters
+        if isinstance(repeat, bool) or repeat < 1:
+            raise ValueError("repeat must be a positive integer")
+        self.repeat = repeat
 
     def run(self) -> BenchmarkReport:
         try:
@@ -144,13 +148,14 @@ class BenchmarkRunner:
         target_after = self.target.export_state()
 
         comparisons: list[ScenarioComparison] = []
-        for scenario in self.scenarios:
-            source_observation = _run_adapter(self.source, scenario)
-            target_observation = _run_adapter(self.target, scenario)
-            comparison = compare_observations(scenario, source_observation, target_observation)
-            comparisons.append(comparison)
-            if self.on_scenario is not None:
-                self.on_scenario(scenario, comparison)
+        for _ in range(self.repeat):
+            for scenario in self.scenarios:
+                source_observation = _run_adapter(self.source, scenario)
+                target_observation = _run_adapter(self.target, scenario)
+                comparison = compare_observations(scenario, source_observation, target_observation)
+                comparisons.append(comparison)
+                if self.on_scenario is not None:
+                    self.on_scenario(scenario, comparison)
 
         return BenchmarkReport(
             project=self.project,

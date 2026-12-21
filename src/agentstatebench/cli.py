@@ -105,6 +105,12 @@ def _parser() -> argparse.ArgumentParser:
         default=[],
         help="redact this memory key in saved reports; repeat for multiple keys",
     )
+    test_parser.add_argument(
+        "--repeat",
+        type=int,
+        default=1,
+        help="run every selected scenario this many times",
+    )
 
     report_parser = subparsers.add_parser("report", help="render a saved benchmark report")
     report_parser.add_argument("path", nargs="?", default="reports/benchmark.json")
@@ -227,6 +233,7 @@ def _test(args: argparse.Namespace) -> int:
         migration_components=config.migration_components,
         apply_migration=not args.dry_run_migration,
         dry_run=args.dry_run_migration,
+        repeat=args.repeat,
     ).run()
     redact_memory_keys = tuple(args.redact_memory)
     output_path = write_json_report(
