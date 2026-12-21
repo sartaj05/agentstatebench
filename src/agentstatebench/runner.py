@@ -27,6 +27,25 @@ def _run_adapter(adapter, scenario: Scenario) -> AgentObservation:
         )
 
 
+def _aggregate_metrics(comparisons: list[ScenarioComparison]) -> dict[str, float | int]:
+    count = len(comparisons)
+    source_latency = sum(item.source.latency_ms for item in comparisons)
+    target_latency = sum(item.target.latency_ms for item in comparisons)
+    source_tokens = sum(item.source.token_count or 0 for item in comparisons)
+    target_tokens = sum(item.target.token_count or 0 for item in comparisons)
+    return {
+        "scenario_count": count,
+        "source_total_latency_ms": round(source_latency, 3),
+        "target_total_latency_ms": round(target_latency, 3),
+        "source_average_latency_ms": round(source_latency / count, 3) if count else 0.0,
+        "target_average_latency_ms": round(target_latency / count, 3) if count else 0.0,
+        "source_total_tokens": source_tokens,
+        "target_total_tokens": target_tokens,
+        "source_error_count": sum(item.source.error is not None for item in comparisons),
+        "target_error_count": sum(item.target.error is not None for item in comparisons),
+    }
+
+
 class BenchmarkRunner:
     """Execute the same scenarios against a source and target adapter."""
 
@@ -68,6 +87,7 @@ class BenchmarkRunner:
             comparisons=tuple(comparisons),
             source_adapter=self.source.name,
             target_adapter=self.target.name,
+            metrics=_aggregate_metrics(comparisons),
         )
 
 

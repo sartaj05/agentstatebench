@@ -13,6 +13,8 @@ AgentStateBench separates benchmark orchestration from agent-specific integratio
 
 Reports include `schema_version` and the logical source/target adapter names so consumers can validate and route results without inspecting configuration files.
 
+Every report also includes aggregated latency, token, scenario-count, and adapter-error metrics for quick trend analysis.
+
 Scenarios may include a `tags` array. The CLI `--tag` filter requires every requested tag to be present, while preserving the order from the configuration file.
 
 Each failed comparison also exposes structured issues with a stable code, message, and severity. Approximate behavior matchers use warning severity; strict state and access-control differences remain errors.
