@@ -122,6 +122,12 @@ def _parser() -> argparse.ArgumentParser:
         action="store_true",
         help="suppress normal benchmark and quality-gate output",
     )
+    test_parser.add_argument(
+        "--format",
+        choices=("text", "json"),
+        default="text",
+        help="format for normal command output",
+    )
 
     report_parser = subparsers.add_parser("report", help="render a saved benchmark report")
     report_parser.add_argument("path", nargs="?", default="reports/benchmark.json")
@@ -282,15 +288,19 @@ def _test(args: argparse.Namespace) -> int:
         redact_memory_keys=redact_memory_keys,
     )
     if not args.quiet:
-        print(render_text(report.to_dict(redact_memory_keys=redact_memory_keys)))
-        print(f"\nSaved JSON report: {output_path}")
+        report_data = report.to_dict(redact_memory_keys=redact_memory_keys)
+        if args.format == "json":
+            print(json.dumps(report_data, indent=2))
+        else:
+            print(render_text(report_data))
+            print(f"\nSaved JSON report: {output_path}")
     if args.history:
         history_path = save_history(
             report,
             args.history,
             redact_memory_keys=redact_memory_keys,
         )
-        if not args.quiet:
+        if not args.quiet and args.format == "text":
             print(f"Archived report: {history_path}")
     gate_passed, gate_reasons = evaluate_quality_gate(
         report,
@@ -299,7 +309,7 @@ def _test(args: argparse.Namespace) -> int:
         fail_on_warning=args.fail_on_warning,
     )
     if args.min_pass_rate is not None or args.max_failures is not None or args.fail_on_warning:
-        if not args.quiet:
+        if not args.quiet and args.format == "text":
             print(f"\nQuality gate: {'PASSED' if gate_passed else 'FAILED'}")
             for reason in gate_reasons:
                 print(f"  - {reason}")
