@@ -17,9 +17,25 @@ def render_markdown(report: dict[str, Any]) -> str:
         f"**Status:** {str(report.get('status', 'unknown')).upper()}",
         f"**Results:** {summary.get('passed', 0)}/{summary.get('total', 0)} passed",
         "",
-        "| Scenario | Description | Category | Status | Differences |",
-        "| --- | --- | --- | --- | --- |",
+        "## Categories",
+        "",
+        "| Category | Passed | Failed |",
+        "| --- | ---: | ---: |",
     ]
+    for category, category_summary in report.get("categories", {}).items():
+        lines.append(
+            f"| {_cell(str(category))} | {category_summary.get('passed', 0)}/"
+            f"{category_summary.get('total', 0)} | {category_summary.get('failed', 0)} |"
+        )
+    lines.extend(
+        [
+            "",
+            "## Scenarios",
+            "",
+            "| Scenario | Description | Category | Status | Differences |",
+            "| --- | --- | --- | --- | --- |",
+        ]
+    )
     for comparison in report.get("comparisons", []):
         status = "PASS" if comparison.get("passed") else "FAIL"
         differences = "; ".join(str(item) for item in comparison.get("differences", []))

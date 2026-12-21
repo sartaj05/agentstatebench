@@ -21,6 +21,15 @@ def render_html(report: dict[str, Any]) -> str:
             f"<td>{differences}</td>"
             "</tr>"
         )
+    category_rows = []
+    for category, category_summary in report.get("categories", {}).items():
+        category_rows.append(
+            "<tr>"
+            f"<td>{escape(str(category))}</td>"
+            f"<td>{category_summary.get('passed', 0)}/{category_summary.get('total', 0)}</td>"
+            f"<td>{category_summary.get('failed', 0)}</td>"
+            "</tr>"
+        )
 
     return f"""<!doctype html>
 <html lang="en">
@@ -47,6 +56,12 @@ def render_html(report: dict[str, Any]) -> str:
     <div class="card"><strong>Passed</strong><br>{summary.get('passed', 0)}</div>
     <div class="card"><strong>Failed</strong><br>{summary.get('failed', 0)}</div>
   </div>
+  <h2>Categories</h2>
+  <table>
+    <thead><tr><th>Category</th><th>Passed</th><th>Failed</th></tr></thead>
+    <tbody>{''.join(category_rows)}</tbody>
+  </table>
+  <h2>Scenarios</h2>
   <table>
     <thead><tr><th>Scenario</th><th>Category</th><th>Status</th><th>Differences</th></tr></thead>
     <tbody>{''.join(rows)}</tbody>
