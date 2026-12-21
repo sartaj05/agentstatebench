@@ -641,7 +641,20 @@ def _quality(args: argparse.Namespace) -> int:
         fail_on_warning=args.fail_on_warning,
     )
     if args.format == "json":
-        print(json.dumps({"passed": passed, "reasons": list(reasons)}, indent=2))
+        print(
+            json.dumps(
+                {
+                    "passed": passed,
+                    "reasons": list(reasons),
+                    "thresholds": {
+                        "min_pass_rate": args.min_pass_rate,
+                        "max_failures": args.max_failures,
+                        "fail_on_warning": args.fail_on_warning,
+                    },
+                },
+                indent=2,
+            )
+        )
     elif args.format == "csv":
         writer = csv.writer(sys.stdout)
         writer.writerow(["passed", "reasons"])
