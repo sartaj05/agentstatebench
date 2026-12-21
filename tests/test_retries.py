@@ -58,3 +58,20 @@ def test_runner_reports_attempt_count_after_final_failure() -> None:
     assert report.comparisons[0].source.attempts == 3
     assert "permanent failure" in report.comparisons[0].source.error
 
+
+def test_runner_applies_retry_backoff(monkeypatch) -> None:
+    scenario = Scenario(
+        id="backoff",
+        category=TestCategory.BEHAVIOR,
+        prompt="ready",
+        expected="ready",
+        metadata={"retries": 1, "retry_delay_ms": 50},
+    )
+    delays = []
+    monkeypatch.setattr("agentstatebench.runner.time.sleep", delays.append)
+
+    report = BenchmarkRunner(FlakyAdapter("source"), FlakyAdapter("target"), (scenario,)).run()
+
+    assert report.passed
+    assert delays == [0.05, 0.05]
+

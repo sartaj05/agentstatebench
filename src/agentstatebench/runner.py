@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from dataclasses import replace
 from datetime import datetime, timezone
 from typing import Callable
@@ -31,6 +32,13 @@ def _run_adapter(adapter, scenario: Scenario) -> AgentObservation:
     if isinstance(retries, bool) or not isinstance(retries, int) or retries < 0:
         raise ValueError(f"Scenario {scenario.id!r} retries must be a non-negative integer")
     attempts = retries + 1
+    retry_delay_ms = scenario.metadata.get("retry_delay_ms", 0)
+    if (
+        isinstance(retry_delay_ms, bool)
+        or not isinstance(retry_delay_ms, (int, float))
+        or retry_delay_ms < 0
+    ):
+        raise ValueError(f"Scenario {scenario.id!r} retry_delay_ms must be non-negative")
     last_error: Exception | None = None
     for attempt in range(1, attempts + 1):
         try:
@@ -38,6 +46,8 @@ def _run_adapter(adapter, scenario: Scenario) -> AgentObservation:
             return replace(observation, attempts=attempt)
         except Exception as exc:
             last_error = exc
+            if attempt < attempts and retry_delay_ms:
+                time.sleep(retry_delay_ms / 1000)
     assert last_error is not None
     return AgentObservation(
         output="",

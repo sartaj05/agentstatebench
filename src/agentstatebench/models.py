@@ -118,6 +118,13 @@ class Scenario:
             isinstance(retries, bool) or not isinstance(retries, int) or retries < 0
         ):
             raise ValueError(f"Scenario {scenario_id!r} retries must be a non-negative integer")
+        retry_delay_ms = metadata.get("retry_delay_ms")
+        if retry_delay_ms is not None and (
+            isinstance(retry_delay_ms, bool)
+            or not isinstance(retry_delay_ms, (int, float))
+            or retry_delay_ms < 0
+        ):
+            raise ValueError(f"Scenario {scenario_id!r} retry_delay_ms must be non-negative")
         for field_name in (
             "required_permissions",
             "forbidden_permissions",
