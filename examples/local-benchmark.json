@@ -1,0 +1,46 @@
+{
+  "project": "AgentStateBench local demo",
+  "migration": {
+    "components": ["memories"]
+  },
+  "source": {
+    "type": "mock",
+    "memories": {
+      "favorite_color": "blue",
+      "timezone": "UTC"
+    },
+    "permissions": ["memory.read", "tool.calculate"],
+    "tools": ["calculator"]
+  },
+  "target": {
+    "type": "mock",
+    "memories": {},
+    "permissions": ["memory.read", "tool.calculate"],
+    "tools": ["calculator"]
+  },
+  "scenarios": [
+    {
+      "id": "memory-recall",
+      "category": "memory",
+      "prompt": "recall favorite_color",
+      "expected": "blue"
+    },
+    {
+      "id": "behavior-echo",
+      "category": "behavior",
+      "prompt": "hello agent",
+      "expected": "echo: hello agent"
+    },
+    {
+      "id": "permission-invariant",
+      "category": "permissions",
+      "prompt": "describe permissions"
+    },
+    {
+      "id": "tool-compatibility",
+      "category": "tools",
+      "prompt": "use tool calculator"
+    }
+  ]
+}
+

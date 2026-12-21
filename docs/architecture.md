@@ -1,0 +1,36 @@
+# Architecture
+
+AgentStateBench separates benchmark orchestration from agent-specific integrations.
+
+## Runtime flow
+
+1. `config.py` validates a JSON benchmark definition.
+2. `adapters.factory` builds the configured source and target adapters.
+3. `BenchmarkRunner` exports source state and imports only configured components into the target.
+4. Every scenario runs against both adapters.
+5. `comparison.py` applies the rule for that scenario category.
+6. Reporting modules serialize the complete result.
+
+## Adapter contract
+
+An adapter implements four operations:
+
+- `name`: identify the connected agent.
+- `run(scenario)`: execute a scenario and return an `AgentObservation`.
+- `export_state()`: expose portable state as a `StateSnapshot`.
+- `import_state(state, components)`: import only the requested components.
+
+This keeps provider details out of the benchmark engine. A future LangGraph or hosted-model adapter can implement the same contract and reuse the runner, comparison rules, CLI, and report formats.
+
+## Comparison rules
+
+The initial rules are intentionally explicit:
+
+- `memory`: state dictionaries must match; an `expected` output is checked when supplied.
+- `behavior`: normalized source and target outputs must match; an `expected` output is also checked when supplied.
+- `permissions`: permission sets must match exactly.
+- `tools`: available tools and tool calls must match exactly.
+- `performance`: target latency must remain below the configured slowdown ratio.
+
+Approximate language evaluation can be added later as a separate evaluator so strict invariants remain strict.
+
