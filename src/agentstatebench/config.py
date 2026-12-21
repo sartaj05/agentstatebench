@@ -182,11 +182,11 @@ def default_config() -> dict[str, Any]:
     }
 
 
-def write_default_config(path: str | Path) -> Path:
-    """Create the demo config, refusing to overwrite an existing file."""
+def write_default_config(path: str | Path, *, force: bool = False) -> Path:
+    """Create the demo config, refusing overwrite unless ``force`` is enabled."""
 
     config_path = Path(path)
-    if config_path.exists():
+    if config_path.exists() and not force:
         raise FileExistsError(f"Refusing to overwrite existing config: {config_path}")
     config_path.parent.mkdir(parents=True, exist_ok=True)
     with config_path.open("w", encoding="utf-8") as handle:

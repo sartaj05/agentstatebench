@@ -35,6 +35,7 @@ def _parser() -> argparse.ArgumentParser:
 
     init_parser = subparsers.add_parser("init", help="create a starter benchmark config")
     init_parser.add_argument("path", nargs="?", default="agentstatebench.json")
+    init_parser.add_argument("--force", action="store_true", help="overwrite an existing config")
 
     config_parser = subparsers.add_parser("config", help="validate a benchmark config")
     config_parser.add_argument("path", nargs="?", default="agentstatebench.json")
@@ -116,7 +117,7 @@ def _parser() -> argparse.ArgumentParser:
 
 
 def _init(args: argparse.Namespace) -> int:
-    path = write_default_config(args.path)
+    path = write_default_config(args.path, force=args.force)
     print(f"Created benchmark config: {path}")
     return 0
 
