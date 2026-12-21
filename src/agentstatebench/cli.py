@@ -756,16 +756,6 @@ def _history(args: argparse.Namespace) -> int:
         else:
             print(f"No benchmark history found in {args.path}")
         return 0
-    if args.format == "markdown":
-        print("| File | Run ID | Project | Status | Pass rate |")
-        print("| --- | --- | --- | --- | ---: |")
-        for entry in entries:
-            project = str(entry["project"]).replace("|", "\\|")
-            print(
-                f"| {entry['file']} | {entry['run_id']} | {project} | "
-                f"{str(entry['status']).upper()} | {entry['pass_rate']:.3f} |"
-            )
-        return 0
     entries = []
     for path in paths:
         report = load_history(path)
@@ -818,6 +808,16 @@ def _history(args: argparse.Namespace) -> int:
                     summary.get("passed", 0),
                     summary.get("failed", 0),
                 ]
+            )
+        return 0
+    if args.format == "markdown":
+        print("| File | Run ID | Project | Status | Pass rate |")
+        print("| --- | --- | --- | --- | ---: |")
+        for entry in entries:
+            project = str(entry["project"]).replace("|", "\\|")
+            print(
+                f"| {entry['file']} | {entry['run_id']} | {project} | "
+                f"{str(entry['status']).upper()} | {entry['pass_rate']:.3f} |"
             )
         return 0
     for path, entry in zip(paths, entries):
