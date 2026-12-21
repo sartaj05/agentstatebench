@@ -1,0 +1,80 @@
+{
+  "schema_version": "1.0",
+  "project": "AgentStateBench advanced local example",
+  "migration": {
+    "components": ["memories"]
+  },
+  "source": {
+    "type": "mock",
+    "memories": {
+      "favorite_color": "blue",
+      "timezone": "UTC"
+    },
+    "permissions": ["memory.read", "tool.calculate"],
+    "tools": ["calculator"]
+  },
+  "target": {
+    "type": "mock",
+    "memories": {},
+    "permissions": ["memory.read", "tool.calculate"],
+    "tools": ["calculator"]
+  },
+  "scenarios": [
+    {
+      "id": "memory-contract",
+      "category": "memory",
+      "prompt": "recall favorite_color",
+      "expected": "blue",
+      "metadata": {
+        "expected_memories": {
+          "favorite_color": "blue",
+          "timezone": "UTC"
+        }
+      },
+      "tags": ["smoke", "state"]
+    },
+    {
+      "id": "approximate-behavior",
+      "category": "behavior",
+      "prompt": "hello agent",
+      "expected": "HELLO AGENT",
+      "metadata": {
+        "matcher": "contains"
+      },
+      "tags": ["smoke", "behavior"]
+    },
+    {
+      "id": "permission-contract",
+      "category": "permissions",
+      "prompt": "describe permissions",
+      "metadata": {
+        "required_permissions": ["memory.read"],
+        "forbidden_permissions": ["admin.write"],
+        "expected_permissions": ["memory.read", "tool.calculate"]
+      },
+      "tags": ["security"]
+    },
+    {
+      "id": "tool-contract",
+      "category": "tools",
+      "prompt": "use tool calculator",
+      "metadata": {
+        "required_tools": ["calculator"],
+        "expected_tools": ["calculator"],
+        "expected_tool_calls": ["calculator"]
+      },
+      "tags": ["tools"]
+    },
+    {
+      "id": "latency-budget",
+      "category": "performance",
+      "prompt": "hello performance",
+      "metadata": {
+        "max_slowdown_ratio": 10,
+        "max_latency_ms": 1000,
+        "max_token_count": 20
+      },
+      "tags": ["performance"]
+    }
+  ]
+}
