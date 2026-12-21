@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import sqlite3
 from collections.abc import Mapping
 from pathlib import Path
@@ -157,4 +158,41 @@ class SqliteMemoryStore:
 
     def __exit__(self, exc_type, exc_value, traceback) -> None:
         self.close()
+
+
+def export_memory_json(
+    store: MemoryStore,
+    path: str | Path,
+    *,
+    namespace: str = "default",
+) -> Path:
+    """Write one memory namespace as deterministic JSON."""
+
+    output_path = Path(path)
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    output_path.write_text(
+        json.dumps(store.snapshot(namespace), indent=2, sort_keys=True) + "\n",
+        encoding="utf-8",
+    )
+    return output_path
+
+
+def import_memory_json(
+    store: MemoryStore,
+    path: str | Path,
+    *,
+    namespace: str = "default",
+) -> None:
+    """Replace one memory namespace from a JSON object file."""
+
+    input_path = Path(path)
+    try:
+        data = json.loads(input_path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"Invalid memory JSON in {input_path}: {exc.msg}") from exc
+    if not isinstance(data, dict) or not all(
+        isinstance(key, str) and isinstance(value, str) for key, value in data.items()
+    ):
+        raise ValueError("Memory JSON must be an object with string keys and values")
+    store.replace(data, namespace)
 
