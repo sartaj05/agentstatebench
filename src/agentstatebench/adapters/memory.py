@@ -34,6 +34,12 @@ class MemoryStore(Protocol):
     def snapshot(self, namespace: str = "default") -> dict[str, str]:
         """Return a copy of all remembered values."""
 
+    def keys(self, namespace: str = "default") -> tuple[str, ...]:
+        """Return memory keys in deterministic order."""
+
+    def items(self, namespace: str = "default") -> tuple[tuple[str, str], ...]:
+        """Return memory items in deterministic key order."""
+
     def replace(self, values: Mapping[str, str], namespace: str = "default") -> None:
         """Replace the store contents with portable state."""
 
@@ -60,6 +66,13 @@ class InMemoryMemoryStore:
 
     def snapshot(self, namespace: str = "default") -> dict[str, str]:
         return dict(self._values.setdefault(_namespace(namespace), {}))
+
+    def keys(self, namespace: str = "default") -> tuple[str, ...]:
+        return tuple(sorted(self._values.setdefault(_namespace(namespace), {})))
+
+    def items(self, namespace: str = "default") -> tuple[tuple[str, str], ...]:
+        values = self._values.setdefault(_namespace(namespace), {})
+        return tuple((key, values[key]) for key in sorted(values))
 
     def replace(self, values: Mapping[str, str], namespace: str = "default") -> None:
         self._values[_namespace(namespace)] = dict(values)
@@ -138,6 +151,20 @@ class SqliteMemoryStore:
             (_namespace(namespace),),
         ).fetchall()
         return {str(key): str(value) for key, value in rows}
+
+    def keys(self, namespace: str = "default") -> tuple[str, ...]:
+        rows = self._connection.execute(
+            "SELECT key FROM memories WHERE namespace = ? ORDER BY key",
+            (_namespace(namespace),),
+        ).fetchall()
+        return tuple(str(row[0]) for row in rows)
+
+    def items(self, namespace: str = "default") -> tuple[tuple[str, str], ...]:
+        rows = self._connection.execute(
+            "SELECT key, value FROM memories WHERE namespace = ? ORDER BY key",
+            (_namespace(namespace),),
+        ).fetchall()
+        return tuple((str(key), str(value)) for key, value in rows)
 
     def replace(self, values: Mapping[str, str], namespace: str = "default") -> None:
         with self._connection:
