@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -94,13 +95,19 @@ def load_config(path: str | Path) -> BenchmarkConfig:
     """Read and validate a JSON benchmark configuration."""
 
     config_path = Path(path)
-    try:
-        with config_path.open(encoding="utf-8") as handle:
-            data = json.load(handle)
-    except FileNotFoundError as exc:
-        raise FileNotFoundError(f"Config file not found: {config_path}") from exc
-    except json.JSONDecodeError as exc:
-        raise ValueError(f"Invalid JSON in {config_path}: {exc.msg}") from exc
+    if str(path) == "-":
+        try:
+            data = json.load(sys.stdin)
+        except json.JSONDecodeError as exc:
+            raise ValueError(f"Invalid JSON in stdin: {exc.msg}") from exc
+    else:
+        try:
+            with config_path.open(encoding="utf-8") as handle:
+                data = json.load(handle)
+        except FileNotFoundError as exc:
+            raise FileNotFoundError(f"Config file not found: {config_path}") from exc
+        except json.JSONDecodeError as exc:
+            raise ValueError(f"Invalid JSON in {config_path}: {exc.msg}") from exc
 
     if not isinstance(data, dict):
         raise ValueError("Benchmark config must contain a JSON object")
