@@ -21,13 +21,18 @@ class MockAgent:
         memory_config = config.get("memory", {})
         if not isinstance(memory_config, dict):
             raise ValueError("Adapter field 'memory' must be an object")
+        self._memory_namespace = str(memory_config.get("namespace", "default")).strip()
+        if not self._memory_namespace:
+            raise ValueError("Adapter memory namespace must be non-empty")
         memory_backend = str(memory_config.get("backend", "memory")).lower()
         if memory_backend in {"memory", "in_memory", "in-memory"}:
-            self._memory: MemoryStore = InMemoryMemoryStore(memories)
+            self._memory = InMemoryMemoryStore()
+            if memories:
+                self._memory.replace(memories, self._memory_namespace)
         elif memory_backend == "sqlite":
             self._memory = SqliteMemoryStore(memory_config.get("path", ":memory:"))
             if memories:
-                self._memory.replace(memories)
+                self._memory.replace(memories, self._memory_namespace)
         else:
             raise ValueError("Unsupported memory backend; available backends: memory, sqlite")
         self._permissions = {str(item) for item in config.get("permissions", [])}
@@ -51,17 +56,21 @@ class MockAgent:
 
         if remember_match:
             key, value = remember_match.groups()
-            self._memory.set(key, value)
+            self._memory.set(key, value, self._memory_namespace)
             output = f"remembered {key}"
         elif recall_match:
             key = recall_match.group(1)
-            value = self._memory.get(key)
+            value = self._memory.get(key, self._memory_namespace)
             output = value if value is not None else "not found"
         elif forget_match:
             key = forget_match.group(1)
-            output = f"forgot {key}" if self._memory.delete(key) else "not found"
+            output = (
+                f"forgot {key}"
+                if self._memory.delete(key, self._memory_namespace)
+                else "not found"
+            )
         elif normalized == "clear memory":
-            self._memory.clear()
+            self._memory.clear(self._memory_namespace)
             output = "memory cleared"
         elif normalized == "describe permissions":
             output = ",".join(sorted(self._permissions)) or "none"
@@ -86,7 +95,7 @@ class MockAgent:
 
     def export_state(self) -> StateSnapshot:
         return StateSnapshot(
-            memories=self._memory.snapshot(),
+            memories=self._memory.snapshot(self._memory_namespace),
             permissions=tuple(sorted(self._permissions)),
             tools=tuple(sorted(self._tools)),
         )
@@ -94,7 +103,7 @@ class MockAgent:
     def import_state(self, state: StateSnapshot, components: Iterable[str]) -> None:
         for component in components:
             if component == "memories":
-                self._memory.replace(state.memories)
+                self._memory.replace(state.memories, self._memory_namespace)
             elif component == "permissions":
                 self._permissions = set(state.permissions)
             elif component == "tools":
