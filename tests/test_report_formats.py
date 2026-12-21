@@ -48,6 +48,7 @@ def test_html_report_contains_run_id_and_adapters() -> None:
 
     assert report["run_id"] in html
     assert "source" in html and "target" in html
+    assert "Latency p95" in html
 
 
 def test_junit_report_is_valid_xml() -> None:

@@ -71,6 +71,10 @@ def render_html(report: dict[str, Any]) -> str:
     <div class="card"><strong>Total</strong><br>{summary.get('total', 0)}</div>
     <div class="card"><strong>Passed</strong><br>{summary.get('passed', 0)}</div>
     <div class="card"><strong>Failed</strong><br>{summary.get('failed', 0)}</div>
+    <div class="card"><strong>Duration</strong><br>{report.get('duration_ms', 0):g}ms</div>
+    <div class="card"><strong>Latency p95</strong><br>
+      source={report.get('metrics', {}).get('source_p95_latency_ms', 0):g}ms;
+      target={report.get('metrics', {}).get('target_p95_latency_ms', 0):g}ms</div>
   </div>
   <h2>Categories</h2>
   <table>
