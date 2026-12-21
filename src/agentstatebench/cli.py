@@ -112,6 +112,11 @@ def _parser() -> argparse.ArgumentParser:
         default=1,
         help="run every selected scenario this many times",
     )
+    test_parser.add_argument(
+        "--isolate-scenarios",
+        action="store_true",
+        help="restore each adapter to its post-migration state before every scenario",
+    )
 
     report_parser = subparsers.add_parser("report", help="render a saved benchmark report")
     report_parser.add_argument("path", nargs="?", default="reports/benchmark.json")
@@ -263,6 +268,7 @@ def _test(args: argparse.Namespace) -> int:
         apply_migration=not args.dry_run_migration,
         dry_run=args.dry_run_migration,
         repeat=args.repeat,
+        isolate_scenarios=args.isolate_scenarios,
     ).run()
     redact_memory_keys = tuple(args.redact_memory)
     output_path = write_json_report(

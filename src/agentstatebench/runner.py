@@ -107,6 +107,7 @@ class BenchmarkRunner:
         dry_run: bool = False,
         close_adapters: bool = True,
         repeat: int = 1,
+        isolate_scenarios: bool = False,
     ) -> None:
         self.source = source
         self.target = target
@@ -120,6 +121,7 @@ class BenchmarkRunner:
         if isinstance(repeat, bool) or repeat < 1:
             raise ValueError("repeat must be a positive integer")
         self.repeat = repeat
+        self.isolate_scenarios = isolate_scenarios
 
     def run(self) -> BenchmarkReport:
         try:
@@ -150,6 +152,9 @@ class BenchmarkRunner:
         comparisons: list[ScenarioComparison] = []
         for _ in range(self.repeat):
             for scenario in self.scenarios:
+                if self.isolate_scenarios:
+                    self.source.import_state(source_state, _STATE_COMPONENTS)
+                    self.target.import_state(target_after, _STATE_COMPONENTS)
                 source_observation = _run_adapter(self.source, scenario)
                 target_observation = _run_adapter(self.target, scenario)
                 comparison = compare_observations(scenario, source_observation, target_observation)

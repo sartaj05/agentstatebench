@@ -41,6 +41,8 @@ Use `agentstatebench report current.json --baseline previous.json --fail-on-regr
 
 The runner closes adapters by default after a run. Pass `close_adapters=False` to `BenchmarkRunner` when an integration intentionally reuses an adapter instance across runs.
 
+Use `agentstatebench test --isolate-scenarios` to restore source and target state to their post-migration baselines before each scenario, preventing stateful scenarios from leaking mutations into later checks.
+
 State-import exceptions are captured as `migration_error`; the run still emits scenario diagnostics, but the overall report status is failed.
 
 Transient scenario failures can set `metadata.retries` to a non-negative integer. The observation records how many attempts were used before success or final failure.
