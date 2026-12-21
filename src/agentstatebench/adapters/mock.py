@@ -7,7 +7,7 @@ import time
 from typing import Any, Iterable
 
 from ..models import AgentObservation, Scenario, StateSnapshot
-from .memory import InMemoryMemoryStore
+from .memory import InMemoryMemoryStore, MemoryStore, SqliteMemoryStore
 
 
 class MockAgent:
@@ -18,7 +18,18 @@ class MockAgent:
         memories = {
             str(key): str(value) for key, value in config.get("memories", {}).items()
         }
-        self._memory = InMemoryMemoryStore(memories)
+        memory_config = config.get("memory", {})
+        if not isinstance(memory_config, dict):
+            raise ValueError("Adapter field 'memory' must be an object")
+        memory_backend = str(memory_config.get("backend", "memory")).lower()
+        if memory_backend in {"memory", "in_memory", "in-memory"}:
+            self._memory: MemoryStore = InMemoryMemoryStore(memories)
+        elif memory_backend == "sqlite":
+            self._memory = SqliteMemoryStore(memory_config.get("path", ":memory:"))
+            if memories:
+                self._memory.replace(memories)
+        else:
+            raise ValueError("Unsupported memory backend; available backends: memory, sqlite")
         self._permissions = {str(item) for item in config.get("permissions", [])}
         self._tools = {str(item) for item in config.get("tools", [])}
         self._response_prefix = str(config.get("response_prefix", "echo"))
