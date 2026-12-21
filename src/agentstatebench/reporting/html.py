@@ -30,6 +30,18 @@ def render_html(report: dict[str, Any]) -> str:
             f"<td>{category_summary.get('failed', 0)}</td>"
             "</tr>"
         )
+    baseline_html = ""
+    baseline = report.get("baseline_comparison")
+    if baseline is not None:
+        baseline_status = "PASSED" if baseline.get("passed") else "REGRESSION"
+        baseline_class = "pass" if baseline.get("passed") else "fail"
+        baseline_html = (
+            f"<p>Baseline: <strong class=\"{baseline_class}\">{baseline_status}</strong></p>"
+            + "".join(
+                f"<p class=\"fail\">Regression: {escape(str(item))}</p>"
+                for item in baseline.get("regressions", [])
+            )
+        )
 
     return f"""<!doctype html>
 <html lang="en">
@@ -54,6 +66,7 @@ def render_html(report: dict[str, Any]) -> str:
     &rarr; <code>{escape(str(report.get('adapters', {}).get('target', 'target')))}</code></p>
   <p>Status: <strong class={'pass' if report.get('status') == 'passed' else 'fail'}>
     {escape(str(report.get('status', 'unknown')).upper())}</strong></p>
+  {baseline_html}
   <div class="summary">
     <div class="card"><strong>Total</strong><br>{summary.get('total', 0)}</div>
     <div class="card"><strong>Passed</strong><br>{summary.get('passed', 0)}</div>

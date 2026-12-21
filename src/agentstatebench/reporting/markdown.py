@@ -25,6 +25,11 @@ def render_markdown(report: dict[str, Any]) -> str:
         "| Category | Passed | Failed |",
         "| --- | ---: | ---: |",
     ]
+    baseline = report.get("baseline_comparison")
+    if baseline is not None:
+        lines.append(f"**Baseline:** {'PASSED' if baseline.get('passed') else 'REGRESSION'}")
+        lines.extend(f"- Regression: {item}" for item in baseline.get("regressions", []))
+        lines.append("")
     for category, category_summary in report.get("categories", {}).items():
         lines.append(
             f"| {_cell(str(category))} | {category_summary.get('passed', 0)}/"
