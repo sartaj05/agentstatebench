@@ -24,6 +24,8 @@ def test_test_command_can_stream_jsonl_scenarios(tmp_path, capsys) -> None:
     )
 
     records = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
-    assert len(records) == 4
-    assert records[0]["scenario_id"] == "memory-recall"
-    assert records[0]["passed"] is True
+    assert len(records) == 5
+    assert records[0]["record_type"] == "summary"
+    assert records[1]["record_type"] == "comparison"
+    assert records[1]["scenario_id"] == "memory-recall"
+    assert records[1]["passed"] is True
