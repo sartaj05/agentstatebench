@@ -258,7 +258,7 @@ def _parser() -> argparse.ArgumentParser:
 
     doctor_parser = subparsers.add_parser("doctor", help="validate configured adapters")
     doctor_parser.add_argument("path", nargs="?", default="agentstatebench.json")
-    doctor_parser.add_argument("--format", choices=("text", "json"), default="text")
+    doctor_parser.add_argument("--format", choices=("text", "json", "csv"), default="text")
 
     return parser
 
@@ -735,6 +735,21 @@ def _doctor(args: argparse.Namespace) -> int:
                     indent=2,
                 )
             )
+            return 0
+        if args.format == "csv":
+            writer = csv.writer(sys.stdout)
+            writer.writerow(["adapter", "name", "memories", "permissions", "tools", "fingerprint"])
+            for label, data in adapter_data.items():
+                writer.writerow(
+                    [
+                        label,
+                        data["name"],
+                        data["memories"],
+                        data["permissions"],
+                        data["tools"],
+                        data["fingerprint"],
+                    ]
+                )
             return 0
         print(f"Valid configuration: {args.path}")
         print(f"Registered adapters: {', '.join(available_adapters())}")
