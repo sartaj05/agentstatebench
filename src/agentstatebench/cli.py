@@ -9,7 +9,8 @@ from pathlib import Path
 from typing import Sequence
 
 from .adapters.factory import build_adapter
-from .config import load_config, write_default_config
+from .config import load_config, select_scenarios, write_default_config
+from .models import TestCategory
 from .reporting.console import render_text
 from .reporting.html import render_html
 from .reporting.json import read_json_report, write_json_report
@@ -32,6 +33,18 @@ def _parser() -> argparse.ArgumentParser:
     test_parser = subparsers.add_parser("test", help="run source-versus-target scenarios")
     test_parser.add_argument("path", nargs="?", default="agentstatebench.json")
     test_parser.add_argument("--output", default="reports/benchmark.json")
+    test_parser.add_argument(
+        "--category",
+        choices=tuple(category.value for category in TestCategory),
+        help="run only scenarios in this category",
+    )
+    test_parser.add_argument(
+        "--scenario",
+        dest="scenario_ids",
+        action="append",
+        default=[],
+        help="run a scenario by id; repeat for multiple ids",
+    )
 
     report_parser = subparsers.add_parser("report", help="render a saved benchmark report")
     report_parser.add_argument("path", nargs="?", default="reports/benchmark.json")
@@ -57,12 +70,17 @@ def _config(args: argparse.Namespace) -> int:
 
 def _test(args: argparse.Namespace) -> int:
     config = load_config(args.path)
+    scenarios = select_scenarios(
+        config.scenarios,
+        category=args.category,
+        scenario_ids=tuple(args.scenario_ids),
+    )
     source = build_adapter(config.source, name="source")
     target = build_adapter(config.target, name="target")
     report = BenchmarkRunner(
         source,
         target,
-        config.scenarios,
+        scenarios,
         project=config.project,
         migration_components=config.migration_components,
     ).run()

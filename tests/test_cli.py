@@ -16,3 +16,26 @@ def test_cli_runs_demo_and_writes_report(tmp_path, capsys) -> None:
     assert report["status"] == "passed"
     assert "Status: PASSED" in capsys.readouterr().out
 
+
+def test_cli_can_run_one_category(tmp_path) -> None:
+    config_path = tmp_path / "agentstatebench.json"
+    report_path = tmp_path / "filtered.json"
+
+    assert main(["init", str(config_path)]) == 0
+    assert (
+        main(
+            [
+                "test",
+                str(config_path),
+                "--category",
+                "memory",
+                "--output",
+                str(report_path),
+            ]
+        )
+        == 0
+    )
+
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+    assert [item["scenario_id"] for item in report["comparisons"]] == ["memory-recall"]
+
