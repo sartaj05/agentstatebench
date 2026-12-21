@@ -123,6 +123,17 @@ def compare_observations(
                 label="tools",
             )
         )
+        expected_tools = scenario.metadata.get("expected_tools")
+        if expected_tools is not None:
+            for label, observation in (("source", source), ("target", target)):
+                differences.extend(
+                    f"{label} {difference}"
+                    for difference in exact_state_violations(
+                        observation.state.tools,
+                        expected_tools,
+                        label="tools",
+                    )
+                )
         differences.extend(
             policy_violations(
                 target.tool_calls,
