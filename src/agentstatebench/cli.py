@@ -50,6 +50,13 @@ def _parser() -> argparse.ArgumentParser:
         help="run a scenario by id; repeat for multiple ids",
     )
     test_parser.add_argument(
+        "--tag",
+        dest="tags",
+        action="append",
+        default=[],
+        help="run scenarios containing this tag; repeat to require multiple tags",
+    )
+    test_parser.add_argument(
         "--history",
         help="also archive the report in this directory",
     )
@@ -100,6 +107,7 @@ def _test(args: argparse.Namespace) -> int:
         config.scenarios,
         category=args.category,
         scenario_ids=tuple(args.scenario_ids),
+        tags=tuple(args.tags),
     )
     source = build_adapter(config.source, name="source")
     target = build_adapter(config.target, name="target")

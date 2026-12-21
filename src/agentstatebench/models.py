@@ -45,6 +45,7 @@ class Scenario:
     prompt: str
     expected: str | None = None
     metadata: dict[str, Any] = field(default_factory=dict)
+    tags: tuple[str, ...] = ()
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> "Scenario":
@@ -65,12 +66,17 @@ class Scenario:
         if not isinstance(metadata, dict):
             raise ValueError(f"Scenario {scenario_id!r} metadata must be an object")
 
+        tags = data.get("tags", [])
+        if not isinstance(tags, list) or not all(isinstance(item, str) for item in tags):
+            raise ValueError(f"Scenario {scenario_id!r} tags must be an array of strings")
+
         return cls(
             id=scenario_id,
             category=category,
             prompt=prompt,
             expected=expected,
             metadata=dict(metadata),
+            tags=tuple(dict.fromkeys(item.strip() for item in tags if item.strip())),
         )
 
 
@@ -104,6 +110,7 @@ class ScenarioComparison:
     differences: tuple[str, ...]
     source: AgentObservation
     target: AgentObservation
+    tags: tuple[str, ...] = ()
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -111,6 +118,7 @@ class ScenarioComparison:
             "category": self.category.value,
             "passed": self.passed,
             "differences": list(self.differences),
+            "tags": list(self.tags),
             "source": self.source.to_dict(),
             "target": self.target.to_dict(),
         }

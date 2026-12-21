@@ -105,5 +105,6 @@ def compare_observations(
         differences=tuple(differences),
         source=source,
         target=target,
+        tags=scenario.tags,
     )
 
