@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from typing import Any, Mapping
 
-
 _REQUIRED_ROOT_FIELDS = (
     "run_id",
     "schema_version",
