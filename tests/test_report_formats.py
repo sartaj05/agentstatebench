@@ -26,6 +26,13 @@ def test_markdown_report_contains_summary_and_scenarios() -> None:
     assert "| memory-recall |  | memory | PASS |" in markdown
 
 
+def test_console_report_contains_run_id() -> None:
+    from agentstatebench.reporting.console import render_text
+
+    report = _report_dict()
+    assert f"Run ID: {report['run_id']}" in render_text(report)
+
+
 def test_junit_report_is_valid_xml() -> None:
     xml = render_junit(_report_dict())
     root = fromstring(xml)
