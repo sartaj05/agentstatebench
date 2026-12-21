@@ -75,6 +75,7 @@ Create and validate a starter config:
 ```powershell
 agentstatebench init
 agentstatebench config
+agentstatebench --version
 ```
 
 Run the benchmark and write a JSON report:

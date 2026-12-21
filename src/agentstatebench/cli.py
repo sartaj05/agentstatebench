@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 from typing import Sequence
 
+from . import __version__
 from .adapters.factory import available_adapters, build_adapter
 from .adapters.validation import require_valid_adapter
 from .config import load_config, select_scenarios, write_default_config
@@ -27,6 +28,7 @@ def _parser() -> argparse.ArgumentParser:
         prog="agentstatebench",
         description="Reliability and portability testing for stateful AI agents.",
     )
+    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     subparsers = parser.add_subparsers(dest="command", required=True)
 
     init_parser = subparsers.add_parser("init", help="create a starter benchmark config")
