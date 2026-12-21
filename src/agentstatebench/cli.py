@@ -151,7 +151,7 @@ def _parser() -> argparse.ArgumentParser:
     )
     test_parser.add_argument(
         "--format",
-        choices=("text", "json", "jsonl", "csv", "markdown", "junit"),
+        choices=("text", "json", "jsonl", "csv", "markdown", "junit", "html"),
         default="text",
         help="format for normal command output",
     )
@@ -437,6 +437,8 @@ def _test(args: argparse.Namespace) -> int:
             print(render_markdown(report_data), end="")
         elif args.format == "junit":
             print(render_junit(report_data), end="")
+        elif args.format == "html":
+            print(render_html(report_data), end="")
         else:
             print(render_text(report_data))
             print(f"\nSaved JSON report: {output_path}")
