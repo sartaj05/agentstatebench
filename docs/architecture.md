@@ -37,6 +37,8 @@ Migration summaries list changed state components and whether migration was appl
 
 Use repeated `--redact-memory key` options to replace selected memory values with `[REDACTED]` in persisted reports and history. Redaction is applied at serialization time, leaving adapter state untouched.
 
+Every serialized state snapshot includes a deterministic SHA-256 fingerprint. When memory redaction is enabled, the fingerprint is calculated from the redacted representation.
+
 ## Adapter contract
 
 An adapter implements four operations:

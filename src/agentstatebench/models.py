@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -37,7 +39,7 @@ class StateSnapshot:
     permissions: tuple[str, ...] = ()
     tools: tuple[str, ...] = ()
 
-    def to_dict(self, *, redact_memory_keys: Iterable[str] = ()) -> dict[str, Any]:
+    def _content_dict(self, *, redact_memory_keys: Iterable[str] = ()) -> dict[str, Any]:
         redact_keys = set(redact_memory_keys)
         memories = {
             key: "[REDACTED]" if key in redact_keys else value
@@ -48,6 +50,21 @@ class StateSnapshot:
             "permissions": list(self.permissions),
             "tools": list(self.tools),
         }
+
+    def fingerprint(self, *, redact_memory_keys: Iterable[str] = ()) -> str:
+        """Return a deterministic SHA-256 fingerprint of the snapshot contents."""
+
+        payload = json.dumps(
+            self._content_dict(redact_memory_keys=redact_memory_keys),
+            sort_keys=True,
+            separators=(",", ":"),
+        ).encode("utf-8")
+        return hashlib.sha256(payload).hexdigest()
+
+    def to_dict(self, *, redact_memory_keys: Iterable[str] = ()) -> dict[str, Any]:
+        data = self._content_dict(redact_memory_keys=redact_memory_keys)
+        data["fingerprint"] = self.fingerprint(redact_memory_keys=redact_memory_keys)
+        return data
 
 
 @dataclass(frozen=True)
