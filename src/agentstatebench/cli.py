@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 import sys
 from pathlib import Path
@@ -195,7 +196,7 @@ def _parser() -> argparse.ArgumentParser:
     history_parser = subparsers.add_parser("history", help="list archived benchmark reports")
     history_parser.add_argument("path", nargs="?", default="reports/history")
     history_parser.add_argument("--limit", type=int, default=10)
-    history_parser.add_argument("--format", choices=("text", "json"), default="text")
+    history_parser.add_argument("--format", choices=("text", "json", "csv"), default="text")
     history_parser.add_argument("--status", choices=("passed", "failed"))
     history_parser.add_argument("--project", help="only include this project name")
 
@@ -497,6 +498,9 @@ def _history(args: argparse.Namespace) -> int:
     if not paths:
         if args.format == "json":
             print("[]")
+        elif args.format == "csv":
+            writer = csv.writer(sys.stdout)
+            writer.writerow(["file", "run_id", "project", "status", "finished_at"])
         else:
             print(f"No benchmark history found in {args.path}")
         return 0
@@ -515,6 +519,26 @@ def _history(args: argparse.Namespace) -> int:
         )
     if args.format == "json":
         print(json.dumps(entries, indent=2))
+        return 0
+    if args.format == "csv":
+        writer = csv.writer(sys.stdout)
+        writer.writerow(
+            ["file", "run_id", "project", "status", "finished_at", "total", "passed", "failed"]
+        )
+        for entry in entries:
+            summary = entry["summary"]
+            writer.writerow(
+                [
+                    entry["file"],
+                    entry["run_id"],
+                    entry["project"],
+                    entry["status"],
+                    entry["finished_at"],
+                    summary.get("total", 0),
+                    summary.get("passed", 0),
+                    summary.get("failed", 0),
+                ]
+            )
         return 0
     for path, entry in zip(paths, entries):
         report = entry
