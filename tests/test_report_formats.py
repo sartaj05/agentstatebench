@@ -46,10 +46,12 @@ def test_html_report_contains_run_id_and_adapters() -> None:
 
 
 def test_junit_report_is_valid_xml() -> None:
-    xml = render_junit(_report_dict())
+    report = _report_dict()
+    xml = render_junit(report)
     root = fromstring(xml)
 
     assert root.tag == "testsuite"
+    assert root.attrib["id"] == report["run_id"]
     assert root.attrib["tests"] == "4"
     assert root.attrib["failures"] == "0"
     assert len(root.findall("testcase")) == 4

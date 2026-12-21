@@ -12,6 +12,7 @@ def render_junit(report: dict) -> str:
         "testsuite",
         {
             "name": str(report.get("project", "AgentStateBench")),
+            "id": str(report.get("run_id", "")),
             "tests": str(len(comparisons)),
             "failures": str(len(failures)),
         },
