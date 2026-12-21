@@ -28,6 +28,19 @@ def validate_report(report: Any) -> tuple[str, ...]:
         if field not in report:
             errors.append(f"missing required field: {field}")
 
+    if not isinstance(report.get("run_id"), str) or not report.get("run_id"):
+        errors.append("run_id must be a non-empty string")
+    adapters = report.get("adapters")
+    if not isinstance(adapters, Mapping):
+        errors.append("adapters must be an object")
+    else:
+        for label in ("source", "target"):
+            if not isinstance(adapters.get(label), str) or not adapters.get(label):
+                errors.append(f"adapters.{label} must be a non-empty string")
+    for field in ("categories", "issues", "metrics"):
+        if field in report and not isinstance(report[field], Mapping):
+            errors.append(f"{field} must be an object")
+
     comparisons = report.get("comparisons")
     if not isinstance(comparisons, list):
         errors.append("comparisons must be an array")
@@ -40,6 +53,15 @@ def validate_report(report: Any) -> tuple[str, ...]:
             for field in ("scenario_id", "category", "passed", "source", "target"):
                 if field not in comparison:
                     errors.append(f"comparison {index} missing required field: {field}")
+            if "passed" in comparison and not isinstance(comparison["passed"], bool):
+                errors.append(f"comparison {index} passed must be a boolean")
+            for observation_field in ("source", "target"):
+                if observation_field in comparison and not isinstance(
+                    comparison[observation_field], Mapping
+                ):
+                    errors.append(
+                        f"comparison {index} {observation_field} must be an object"
+                    )
 
     summary = report.get("summary")
     if not isinstance(summary, Mapping):

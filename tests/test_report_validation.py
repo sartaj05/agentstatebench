@@ -26,3 +26,14 @@ def test_validate_report_detects_inconsistent_summary() -> None:
     errors = validate_report(report)
 
     assert any(error.startswith("summary.passed") for error in errors)
+
+
+def test_validate_report_checks_adapter_and_comparison_shapes() -> None:
+    report = _report_dict()
+    report["adapters"]["source"] = ""
+    report["comparisons"][0]["passed"] = "yes"
+
+    errors = validate_report(report)
+
+    assert "adapters.source must be a non-empty string" in errors
+    assert "comparison 0 passed must be a boolean" in errors
