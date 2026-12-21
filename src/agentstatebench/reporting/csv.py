@@ -9,6 +9,7 @@ from pathlib import Path
 from ..models import BenchmarkReport
 
 _FIELDNAMES = (
+    "run_id",
     "scenario_id",
     "description",
     "category",
@@ -30,6 +31,7 @@ def render_csv(data: dict) -> str:
     for comparison in data.get("comparisons", []):
         writer.writerow(
             {
+                "run_id": data.get("run_id", ""),
                 "scenario_id": comparison.get("scenario_id", ""),
                 "description": comparison.get("description") or "",
                 "category": comparison.get("category", ""),

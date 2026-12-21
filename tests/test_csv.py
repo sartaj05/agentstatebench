@@ -26,5 +26,6 @@ def test_csv_report_has_one_row_per_scenario(tmp_path) -> None:
     assert len(rows) == 4
     assert rows[0]["scenario_id"] == "memory-recall"
     assert rows[0]["passed"] == "True"
+    assert rows[0]["run_id"] == report.run_id
     assert render_csv(report.to_dict()).count("\n") == 5
 
