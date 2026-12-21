@@ -20,7 +20,7 @@ An adapter implements four operations:
 - `export_state()`: expose portable state as a `StateSnapshot`.
 - `import_state(state, components)`: import only the requested components.
 
-This keeps provider details out of the benchmark engine. A future LangGraph or hosted-model adapter can implement the same contract and reuse the runner, comparison rules, CLI, and report formats.
+This keeps provider details out of the benchmark engine. Memory-specific persistence follows the same pattern through the `MemoryStore` contract; the included `InMemoryMemoryStore` is used for local development. A future LangGraph or hosted-model adapter can implement the agent and memory contracts while reusing the runner, comparison rules, CLI, and report formats.
 
 ## Comparison rules
 
