@@ -742,6 +742,13 @@ def _history(args: argparse.Namespace) -> int:
                 "project": report.get("project", "Unknown"),
                 "status": report.get("status", "unknown"),
                 "finished_at": report.get("finished_at"),
+                "pass_rate": report.get(
+                    "pass_rate",
+                    (
+                        report.get("summary", {}).get("passed", 0)
+                        / report.get("summary", {}).get("total", 1)
+                    ),
+                ),
                 "summary": report.get("summary", {}),
             }
         )
