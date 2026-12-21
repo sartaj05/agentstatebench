@@ -15,6 +15,8 @@ Reports include `schema_version` and the logical source/target adapter names so 
 
 Every report also includes aggregated latency, token, scenario-count, and adapter-error metrics for quick trend analysis.
 
+The `issues` summary counts structured comparison issues by severity for automation and dashboard consumers.
+
 Scenarios may include a `tags` array. The CLI `--tag` filter requires every requested tag to be present, while preserving the order from the configuration file.
 
 Configuration loading expands `${VARIABLE}` and `${VARIABLE:-fallback}` placeholders recursively in objects and arrays before validation.

@@ -11,6 +11,7 @@ def render_text(report: dict[str, Any]) -> str:
         f"Project: {report.get('project', 'Unknown')}",
         f"Status: {str(report.get('status', 'unknown')).upper()}",
         f"Results: {summary.get('passed', 0)}/{summary.get('total', 0)} passed",
+        f"Issues: {report.get('issues', {}).get('total', 0)}",
         "",
         "Categories:",
     ]

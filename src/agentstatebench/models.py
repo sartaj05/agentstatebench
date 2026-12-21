@@ -234,6 +234,15 @@ class BenchmarkReport:
             summary["passed" if comparison.passed else "failed"] += 1
         return categories
 
+    def issue_summary(self) -> dict[str, Any]:
+        by_severity = {severity.value: 0 for severity in IssueSeverity}
+        total = 0
+        for comparison in self.comparisons:
+            for issue in comparison.issues:
+                by_severity[issue.severity.value] += 1
+                total += 1
+        return {"total": total, "by_severity": by_severity}
+
     def to_dict(self, *, redact_memory_keys: Iterable[str] = ()) -> dict[str, Any]:
         return {
             "schema_version": self.schema_version,
@@ -250,6 +259,7 @@ class BenchmarkReport:
             "migration_error": self.migration_error,
             "summary": self.summary(),
             "categories": self.category_summary(),
+            "issues": self.issue_summary(),
             "metrics": dict(self.metrics),
             "comparisons": [
                 comparison.to_dict(redact_memory_keys=redact_memory_keys)
