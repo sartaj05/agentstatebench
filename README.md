@@ -1,0 +1,156 @@
+# AgentStateBench
+
+Open-source reliability and portability testing for stateful AI agents.
+
+AgentStateBench runs the same scenarios against a source agent and a target agent, optionally migrates selected state, and reports differences in memory, behavior, permissions, tools, and performance. The first release is deliberately local and deterministic so the benchmark flow can be developed without credentials or paid services.
+
+## Current status
+
+The foundation release includes:
+
+- A Python 3.11+ package with a stable adapter contract.
+- JSON configuration with validation and a starter config generator.
+- A deterministic local `MockAgent` for development and CI.
+- Selective state migration for memories, permissions, and tools.
+- Category-aware comparison rules.
+- JSON, terminal, and self-contained HTML reports.
+- CLI smoke tests and GitHub Actions CI.
+
+Provider and framework integrations are not implemented yet. They should be added as adapters without changing the runner or report formats.
+
+## Flow
+
+```text
+JSON config
+    |
+    v
+Build source + target adapters
+    |
+    v
+Migrate selected state components
+    |
+    v
+Run identical scenarios on both agents
+    |
+    v
+Compare category-specific observations
+    |
+    v
+Write JSON / terminal / HTML report
+```
+
+Memory is migrated by default. Permissions and tools are intentionally compared without being copied, which makes accidental access changes visible.
+
+## Repository structure
+
+```text
+src/agentstatebench/
+├── adapters/       Adapter contract, factory, and local mock agent
+├── reporting/      JSON, terminal, and HTML renderers
+├── cli.py          init, config, test, and report commands
+├── comparison.py   Category-aware comparison rules
+├── config.py       JSON config loading and validation
+├── models.py       Serializable domain models
+└── runner.py       Source-versus-target orchestration
+
+examples/           Example benchmark configuration
+tests/              Unit and CLI smoke tests
+docs/               Architecture and extension notes
+```
+
+## Installation
+
+Requirements: Python 3.11+ and Git.
+
+```powershell
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+python -m pip install -e ".[dev]"
+```
+
+## Quick start
+
+Create and validate a starter config:
+
+```powershell
+agentstatebench init
+agentstatebench config
+```
+
+Run the benchmark and write a JSON report:
+
+```powershell
+agentstatebench test
+```
+
+Render the saved report:
+
+```powershell
+agentstatebench report
+agentstatebench report --format html --output reports/benchmark.html
+```
+
+The same commands work without installing the console script:
+
+```powershell
+python -m agentstatebench test
+```
+
+## Configuration
+
+The starter configuration is written to `agentstatebench.json`. A minimal source/target setup looks like this:
+
+```json
+{
+  "project": "Local migration check",
+  "migration": { "components": ["memories"] },
+  "source": {
+    "type": "mock",
+    "memories": { "favorite_color": "blue" },
+    "permissions": ["memory.read"],
+    "tools": ["calculator"]
+  },
+  "target": {
+    "type": "mock",
+    "memories": {},
+    "permissions": ["memory.read"],
+    "tools": ["calculator"]
+  },
+  "scenarios": [
+    {
+      "id": "memory-recall",
+      "category": "memory",
+      "prompt": "recall favorite_color",
+      "expected": "blue"
+    }
+  ]
+}
+```
+
+Supported categories are `memory`, `behavior`, `permissions`, `tools`, and `performance`. The `MockAgent` understands `remember key=value`, `recall key`, `describe permissions`, `use tool name`, and ordinary echo prompts.
+
+## Development
+
+Run tests and linting:
+
+```powershell
+python -m pytest
+ruff check .
+```
+
+To integrate a real agent, implement the `AgentAdapter` protocol in `src/agentstatebench/adapters/` and extend the adapter factory. See [docs/architecture.md](docs/architecture.md).
+
+## Roadmap
+
+- [x] Foundation package, config, local adapter, runner, and reports.
+- [ ] Public adapter interface examples and contract tests.
+- [ ] Memory export/import adapters.
+- [ ] Behavioral regression and approximate evaluators.
+- [ ] Permission and tool policy adapters.
+- [ ] LangGraph, Mem0, SQLite, PostgreSQL, and Ollama integrations.
+- [ ] Benchmark history and richer HTML reports.
+
+## License
+
+AgentStateBench is released under the [MIT License](LICENSE).
+

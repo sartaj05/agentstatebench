@@ -1,0 +1,156 @@
+"""Core domain models shared by adapters, runners, and reporters."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from enum import StrEnum
+from typing import Any
+
+
+class TestCategory(StrEnum):
+    """Categories of stateful-agent compatibility checks."""
+
+    __test__ = False
+
+    MEMORY = "memory"
+    BEHAVIOR = "behavior"
+    PERMISSIONS = "permissions"
+    TOOLS = "tools"
+    PERFORMANCE = "performance"
+
+
+@dataclass(frozen=True)
+class StateSnapshot:
+    """Portable state exposed by an agent adapter."""
+
+    memories: dict[str, str] = field(default_factory=dict)
+    permissions: tuple[str, ...] = ()
+    tools: tuple[str, ...] = ()
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "memories": dict(sorted(self.memories.items())),
+            "permissions": list(self.permissions),
+            "tools": list(self.tools),
+        }
+
+
+@dataclass(frozen=True)
+class Scenario:
+    """One prompt and the comparison rule used to evaluate it."""
+
+    id: str
+    category: TestCategory
+    prompt: str
+    expected: str | None = None
+    metadata: dict[str, Any] = field(default_factory=dict)
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> "Scenario":
+        try:
+            scenario_id = str(data["id"])
+            category = TestCategory(str(data["category"]).lower())
+            prompt = str(data["prompt"])
+        except KeyError as exc:
+            raise ValueError(f"Scenario is missing required field: {exc.args[0]}") from exc
+        except ValueError as exc:
+            raise ValueError(f"Invalid scenario category: {data.get('category')!r}") from exc
+
+        expected = data.get("expected")
+        if expected is not None:
+            expected = str(expected)
+
+        metadata = data.get("metadata", {})
+        if not isinstance(metadata, dict):
+            raise ValueError(f"Scenario {scenario_id!r} metadata must be an object")
+
+        return cls(
+            id=scenario_id,
+            category=category,
+            prompt=prompt,
+            expected=expected,
+            metadata=dict(metadata),
+        )
+
+
+@dataclass(frozen=True)
+class AgentObservation:
+    """Output and state observed after running a scenario."""
+
+    output: str
+    state: StateSnapshot
+    tool_calls: tuple[str, ...] = ()
+    latency_ms: float = 0.0
+    token_count: int | None = None
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "output": self.output,
+            "state": self.state.to_dict(),
+            "tool_calls": list(self.tool_calls),
+            "latency_ms": round(self.latency_ms, 3),
+            "token_count": self.token_count,
+        }
+
+
+@dataclass(frozen=True)
+class ScenarioComparison:
+    """Result of comparing source and target observations."""
+
+    scenario_id: str
+    category: TestCategory
+    passed: bool
+    differences: tuple[str, ...]
+    source: AgentObservation
+    target: AgentObservation
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "scenario_id": self.scenario_id,
+            "category": self.category.value,
+            "passed": self.passed,
+            "differences": list(self.differences),
+            "source": self.source.to_dict(),
+            "target": self.target.to_dict(),
+        }
+
+
+@dataclass(frozen=True)
+class BenchmarkReport:
+    """Complete, serializable result of a benchmark run."""
+
+    project: str
+    started_at: str
+    finished_at: str
+    migration_components: tuple[str, ...]
+    comparisons: tuple[ScenarioComparison, ...]
+
+    @classmethod
+    def start_timestamp(cls) -> str:
+        return datetime.now(timezone.utc).isoformat()
+
+    @property
+    def passed(self) -> bool:
+        return all(comparison.passed for comparison in self.comparisons)
+
+    @property
+    def status(self) -> str:
+        return "passed" if self.passed else "failed"
+
+    def summary(self) -> dict[str, int]:
+        total = len(self.comparisons)
+        passed = sum(comparison.passed for comparison in self.comparisons)
+        return {"total": total, "passed": passed, "failed": total - passed}
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "project": self.project,
+            "status": self.status,
+            "started_at": self.started_at,
+            "finished_at": self.finished_at,
+            "migration_components": list(self.migration_components),
+            "summary": self.summary(),
+            "comparisons": [comparison.to_dict() for comparison in self.comparisons],
+        }
+
