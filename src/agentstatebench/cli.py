@@ -728,7 +728,9 @@ def _history(args: argparse.Namespace) -> int:
             print("[]")
         elif args.format == "csv":
             writer = csv.writer(sys.stdout)
-            writer.writerow(["file", "run_id", "project", "status", "finished_at"])
+            writer.writerow(
+                ["file", "run_id", "project", "status", "finished_at", "pass_rate"]
+            )
         else:
             print(f"No benchmark history found in {args.path}")
         return 0
@@ -758,7 +760,17 @@ def _history(args: argparse.Namespace) -> int:
     if args.format == "csv":
         writer = csv.writer(sys.stdout)
         writer.writerow(
-            ["file", "run_id", "project", "status", "finished_at", "total", "passed", "failed"]
+            [
+                "file",
+                "run_id",
+                "project",
+                "status",
+                "finished_at",
+                "pass_rate",
+                "total",
+                "passed",
+                "failed",
+            ]
         )
         for entry in entries:
             summary = entry["summary"]
@@ -769,6 +781,7 @@ def _history(args: argparse.Namespace) -> int:
                     entry["project"],
                     entry["status"],
                     entry["finished_at"],
+                    entry["pass_rate"],
                     summary.get("total", 0),
                     summary.get("passed", 0),
                     summary.get("failed", 0),

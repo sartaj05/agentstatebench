@@ -30,4 +30,5 @@ def test_history_can_render_csv(tmp_path, capsys) -> None:
     rows = list(csv.DictReader(io.StringIO(capsys.readouterr().out)))
     assert len(rows) == 1
     assert rows[0]["status"] == "passed"
+    assert rows[0]["pass_rate"] == "1.0"
     assert rows[0]["total"] == "4"
