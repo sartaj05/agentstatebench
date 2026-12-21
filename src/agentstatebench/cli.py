@@ -59,7 +59,7 @@ def _parser() -> argparse.ArgumentParser:
     list_parser.add_argument(
         "--exclude-tag", dest="excluded_tags", action="append", default=[]
     )
-    list_parser.add_argument("--format", choices=("text", "json"), default="text")
+    list_parser.add_argument("--format", choices=("text", "json", "csv"), default="text")
 
     test_parser = subparsers.add_parser("test", help="run source-versus-target scenarios")
     test_parser.add_argument("path", nargs="?", default="agentstatebench.json")
@@ -340,6 +340,19 @@ def _list(args: argparse.Namespace) -> int:
                 indent=2,
             )
         )
+        return 0
+    if args.format == "csv":
+        writer = csv.writer(sys.stdout)
+        writer.writerow(["id", "category", "description", "tags"])
+        for scenario in scenarios:
+            writer.writerow(
+                [
+                    scenario.id,
+                    scenario.category.value,
+                    scenario.description or "",
+                    ",".join(scenario.tags),
+                ]
+            )
         return 0
     print(f"Scenarios in {args.path}: {len(scenarios)}")
     for scenario in scenarios:
