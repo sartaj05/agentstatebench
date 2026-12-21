@@ -24,6 +24,9 @@ jobs:
       - run: python -m pytest
       - run: agentstatebench test examples/local-benchmark.json --output reports/benchmark.json --history reports/history
       - run: agentstatebench validate-report reports/benchmark.json
+      - run: agentstatebench validate-report reports/benchmark.json --strict
+      - run: agentstatebench quality reports/benchmark.json --min-pass-rate 1 --max-failures 0
+      - run: agentstatebench doctor examples/local-benchmark.json --format csv
       - run: agentstatebench report reports/benchmark.json --baseline latest --baseline-history reports/history --fail-on-regression
       - run: agentstatebench report reports/benchmark.json --format jsonl --output reports/benchmark.jsonl
       - run: agentstatebench report reports/benchmark.json --format csv --output reports/benchmark.csv

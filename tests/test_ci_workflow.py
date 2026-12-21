@@ -6,6 +6,9 @@ def test_ci_runs_benchmark_and_uploads_reports() -> None:
 
     assert "agentstatebench test examples/local-benchmark.json" in workflow
     assert "agentstatebench validate-report reports/benchmark.json" in workflow
+    assert "--strict" in workflow
+    assert "agentstatebench quality reports/benchmark.json" in workflow
+    assert "doctor examples/local-benchmark.json --format csv" in workflow
     assert "--baseline latest" in workflow
     assert "--format jsonl" in workflow
     assert "--format csv" in workflow
