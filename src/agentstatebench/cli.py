@@ -224,6 +224,7 @@ def _parser() -> argparse.ArgumentParser:
     history_parser.add_argument("--format", choices=("text", "json", "csv"), default="text")
     history_parser.add_argument("--status", choices=("passed", "failed"))
     history_parser.add_argument("--project", help="only include this project name")
+    history_parser.add_argument("--run-id", help="only include this benchmark run ID")
 
     doctor_parser = subparsers.add_parser("doctor", help="validate configured adapters")
     doctor_parser.add_argument("path", nargs="?", default="agentstatebench.json")
@@ -553,6 +554,8 @@ def _history(args: argparse.Namespace) -> int:
         if args.status and report.get("status") != args.status:
             continue
         if args.project and report.get("project") != args.project:
+            continue
+        if args.run_id and report.get("run_id") != args.run_id:
             continue
         paths.append(path)
         if len(paths) == args.limit:
