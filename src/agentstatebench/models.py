@@ -102,6 +102,46 @@ class Scenario:
         metadata = data.get("metadata", {})
         if not isinstance(metadata, dict):
             raise ValueError(f"Scenario {scenario_id!r} metadata must be an object")
+        matcher = metadata.get("matcher")
+        if matcher is not None and str(matcher).lower() not in {
+            "exact",
+            "contains",
+            "regex",
+            "json",
+        }:
+            raise ValueError(
+                f"Scenario {scenario_id!r} has unsupported matcher {matcher!r}; "
+                "available matchers: exact, contains, regex, json"
+            )
+        retries = metadata.get("retries")
+        if retries is not None and (
+            isinstance(retries, bool) or not isinstance(retries, int) or retries < 0
+        ):
+            raise ValueError(f"Scenario {scenario_id!r} retries must be a non-negative integer")
+        for field_name in (
+            "required_permissions",
+            "forbidden_permissions",
+            "expected_permissions",
+            "required_tools",
+            "forbidden_tools",
+            "expected_tools",
+            "required_tool_calls",
+            "forbidden_tool_calls",
+            "expected_tool_calls",
+        ):
+            value = metadata.get(field_name)
+            if value is not None and (
+                not isinstance(value, list) or not all(isinstance(item, str) for item in value)
+            ):
+                raise ValueError(
+                    f"Scenario {scenario_id!r} {field_name} must be an array of strings"
+                )
+        for field_name in ("max_slowdown_ratio", "max_latency_ms", "max_token_count"):
+            value = metadata.get(field_name)
+            if value is not None and (
+                isinstance(value, bool) or not isinstance(value, (int, float)) or value < 0
+            ):
+                raise ValueError(f"Scenario {scenario_id!r} {field_name} must be non-negative")
 
         tags = data.get("tags", [])
         if not isinstance(tags, list) or not all(isinstance(item, str) for item in tags):
