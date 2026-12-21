@@ -222,6 +222,15 @@ class BenchmarkReport:
         passed = sum(comparison.passed for comparison in self.comparisons)
         return {"total": total, "passed": passed, "failed": total - passed}
 
+    def category_summary(self) -> dict[str, dict[str, int]]:
+        categories: dict[str, dict[str, int]] = {}
+        for comparison in self.comparisons:
+            category = comparison.category.value
+            summary = categories.setdefault(category, {"total": 0, "passed": 0, "failed": 0})
+            summary["total"] += 1
+            summary["passed" if comparison.passed else "failed"] += 1
+        return categories
+
     def to_dict(self, *, redact_memory_keys: Iterable[str] = ()) -> dict[str, Any]:
         return {
             "schema_version": self.schema_version,
@@ -236,6 +245,7 @@ class BenchmarkReport:
             "migration_components": list(self.migration_components),
             "migration": dict(self.migration),
             "summary": self.summary(),
+            "categories": self.category_summary(),
             "metrics": dict(self.metrics),
             "comparisons": [
                 comparison.to_dict(redact_memory_keys=redact_memory_keys)

@@ -12,8 +12,17 @@ def render_text(report: dict[str, Any]) -> str:
         f"Status: {str(report.get('status', 'unknown')).upper()}",
         f"Results: {summary.get('passed', 0)}/{summary.get('total', 0)} passed",
         "",
-        "Scenarios:",
+        "Categories:",
     ]
+    for category, category_summary in report.get("categories", {}).items():
+        lines.append(
+            f"  {category}: {category_summary.get('passed', 0)}/"
+            f"{category_summary.get('total', 0)} passed"
+        )
+    lines.extend([
+        "",
+        "Scenarios:",
+    ])
     for comparison in report.get("comparisons", []):
         status = "PASS" if comparison.get("passed") else "FAIL"
         line = f"  [{status}] {comparison.get('scenario_id')} ({comparison.get('category')})"
