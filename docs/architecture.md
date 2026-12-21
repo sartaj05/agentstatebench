@@ -13,6 +13,8 @@ AgentStateBench separates benchmark orchestration from agent-specific integratio
 
 Reports include `schema_version` and the logical source/target adapter names so consumers can validate and route results without inspecting configuration files.
 
+Available report renderers are terminal text, JSON, HTML, Markdown, and JUnit XML. Markdown is useful for pull-request summaries; JUnit XML is intended for CI test-result ingestion.
+
 The optional history writer stores each JSON report as an immutable timestamped file. `agentstatebench history` lists those files for lightweight local trend inspection.
 
 CI can use `--min-pass-rate` and `--max-failures` as quality gates. The JSON report is written before the CLI returns a failing exit code, so failed runs remain inspectable.

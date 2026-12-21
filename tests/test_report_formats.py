@@ -1,0 +1,37 @@
+from xml.etree.ElementTree import fromstring
+
+from agentstatebench.adapters.mock import MockAgent
+from agentstatebench.config import default_config
+from agentstatebench.models import Scenario
+from agentstatebench.reporting.junit import render_junit
+from agentstatebench.reporting.markdown import render_markdown
+from agentstatebench.runner import BenchmarkRunner
+
+
+def _report_dict() -> dict:
+    config = default_config()
+    scenarios = tuple(Scenario.from_dict(item) for item in config["scenarios"])
+    report = BenchmarkRunner(
+        MockAgent(config["source"], name="source"),
+        MockAgent(config["target"], name="target"),
+        scenarios,
+    ).run()
+    return report.to_dict()
+
+
+def test_markdown_report_contains_summary_and_scenarios() -> None:
+    markdown = render_markdown(_report_dict())
+
+    assert "# AgentStateBench benchmark" in markdown
+    assert "| memory-recall | memory | PASS |" in markdown
+
+
+def test_junit_report_is_valid_xml() -> None:
+    xml = render_junit(_report_dict())
+    root = fromstring(xml)
+
+    assert root.tag == "testsuite"
+    assert root.attrib["tests"] == "4"
+    assert root.attrib["failures"] == "0"
+    assert len(root.findall("testcase")) == 4
+

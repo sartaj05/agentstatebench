@@ -16,6 +16,8 @@ from .reporting.console import render_text
 from .reporting.history import list_history, load_history, save_history
 from .reporting.html import render_html
 from .reporting.json import read_json_report, write_json_report
+from .reporting.junit import render_junit
+from .reporting.markdown import render_markdown
 from .runner import BenchmarkRunner
 
 
@@ -64,8 +66,12 @@ def _parser() -> argparse.ArgumentParser:
 
     report_parser = subparsers.add_parser("report", help="render a saved benchmark report")
     report_parser.add_argument("path", nargs="?", default="reports/benchmark.json")
-    report_parser.add_argument("--format", choices=("text", "json", "html"), default="text")
-    report_parser.add_argument("--output", help="write HTML to this path when format=html")
+    report_parser.add_argument(
+        "--format",
+        choices=("text", "json", "html", "markdown", "junit"),
+        default="text",
+    )
+    report_parser.add_argument("--output", help="write the rendered report to this path")
 
     history_parser = subparsers.add_parser("history", help="list archived benchmark reports")
     history_parser.add_argument("path", nargs="?", default="reports/history")
@@ -131,6 +137,24 @@ def _report(args: argparse.Namespace) -> int:
         output_path.parent.mkdir(parents=True, exist_ok=True)
         output_path.write_text(render_html(report), encoding="utf-8")
         print(f"Saved HTML report: {output_path}")
+    elif args.format == "markdown":
+        rendered = render_markdown(report)
+        if args.output:
+            output_path = Path(args.output)
+            output_path.parent.mkdir(parents=True, exist_ok=True)
+            output_path.write_text(rendered, encoding="utf-8")
+            print(f"Saved Markdown report: {output_path}")
+        else:
+            print(rendered, end="")
+    elif args.format == "junit":
+        rendered = render_junit(report)
+        if args.output:
+            output_path = Path(args.output)
+            output_path.parent.mkdir(parents=True, exist_ok=True)
+            output_path.write_text(rendered, encoding="utf-8")
+            print(f"Saved JUnit report: {output_path}")
+        else:
+            print(rendered, end="")
     else:
         print(render_text(report))
     return 0
