@@ -387,11 +387,16 @@ def _test(args: argparse.Namespace) -> int:
         fail_fast=args.fail_fast,
     ).run()
     redact_memory_keys = tuple(args.redact_memory)
-    output_path = write_json_report(
-        report,
-        args.output,
-        redact_memory_keys=redact_memory_keys,
-    )
+    streamed_output = args.output == "-"
+    output_path = None
+    if streamed_output:
+        print(json.dumps(report.to_dict(redact_memory_keys=redact_memory_keys), indent=2))
+    else:
+        output_path = write_json_report(
+            report,
+            args.output,
+            redact_memory_keys=redact_memory_keys,
+        )
     gate_passed, gate_reasons = evaluate_quality_gate(
         report,
         min_pass_rate=args.min_pass_rate,
@@ -412,7 +417,7 @@ def _test(args: argparse.Namespace) -> int:
                 )
             baseline_path = history_paths[0]
         baseline_comparison = compare_baseline(report.to_dict(), read_json_report(baseline_path))
-    if not args.quiet:
+    if not args.quiet and not streamed_output:
         report_data = report.to_dict(redact_memory_keys=redact_memory_keys)
         if baseline_comparison is not None:
             report_data["baseline_comparison"] = baseline_comparison
@@ -435,10 +440,10 @@ def _test(args: argparse.Namespace) -> int:
             args.history,
             redact_memory_keys=redact_memory_keys,
         )
-        if not args.quiet and args.format == "text":
+        if not args.quiet and not streamed_output and args.format == "text":
             print(f"Archived report: {history_path}")
     if gate_requested:
-        if not args.quiet and args.format == "text":
+        if not args.quiet and not streamed_output and args.format == "text":
             print(f"\nQuality gate: {'PASSED' if gate_passed else 'FAILED'}")
             for reason in gate_reasons:
                 print(f"  - {reason}")
