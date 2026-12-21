@@ -5,7 +5,7 @@ def _assert_namespaces(store) -> None:
     store.set("key", "value", namespace="session")
     store.set("key", "value", namespace="profile")
 
-    assert store.namespaces() == ("default", "profile", "session")
+    assert store.namespaces() == ("profile", "session")
 
 
 def test_in_memory_store_lists_namespaces() -> None:
