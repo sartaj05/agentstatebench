@@ -233,6 +233,13 @@ def _parser() -> argparse.ArgumentParser:
     state_parser.add_argument("--adapter", choices=("source", "target"), default="source")
     state_parser.add_argument("--output", default="reports/state.json")
     state_parser.add_argument("--redact-memory", action="append", default=[])
+    state_parser.add_argument(
+        "--component",
+        dest="components",
+        action="append",
+        choices=("memories", "permissions", "tools"),
+        default=[],
+    )
 
     import_state_parser = subparsers.add_parser(
         "import-state", help="import a JSON state snapshot into an adapter"
@@ -663,10 +670,17 @@ def _export_state(args: argparse.Namespace) -> int:
     adapter = build_adapter(adapter_config, name=args.adapter)
     try:
         state = adapter.export_state()
+        components = tuple(args.components) or ("memories", "permissions", "tools")
+        selected_state = StateSnapshot(
+            memories=state.memories if "memories" in components else {},
+            permissions=state.permissions if "permissions" in components else (),
+            tools=state.tools if "tools" in components else (),
+        )
         data = {
             "project": config.project,
             "adapter": args.adapter,
-            "state": state.to_dict(redact_memory_keys=tuple(args.redact_memory)),
+            "components": list(components),
+            "state": selected_state.to_dict(redact_memory_keys=tuple(args.redact_memory)),
         }
     finally:
         close = getattr(adapter, "close", None)
