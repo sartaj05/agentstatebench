@@ -43,6 +43,8 @@ The optional history writer stores each JSON report as an immutable timestamped 
 
 CI can use `--min-pass-rate` and `--max-failures` as quality gates. The JSON report is written before the CLI returns a failing exit code, so failed runs remain inspectable.
 
+Use `--fail-on-warning` when warning-level approximate behavior issues should fail the quality gate too.
+
 Migration summaries list changed state components and whether migration was applied. Use `agentstatebench test --dry-run-migration` to inspect the planned migration without mutating the target adapter.
 
 Migration summaries include source and target-before/after state fingerprints for audit-friendly integrity checks.

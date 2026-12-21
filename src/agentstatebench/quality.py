@@ -10,6 +10,7 @@ def evaluate_quality_gate(
     *,
     min_pass_rate: float | None = None,
     max_failures: int | None = None,
+    fail_on_warning: bool = False,
 ) -> tuple[bool, tuple[str, ...]]:
     """Evaluate optional thresholds and return pass/fail reasons."""
 
@@ -28,5 +29,9 @@ def evaluate_quality_gate(
         reasons.append(
             f"failed scenarios {summary['failed']} exceed maximum {max_failures}"
         )
+    if fail_on_warning:
+        warning_count = report.issue_summary()["by_severity"]["warning"]
+        if warning_count:
+            reasons.append(f"warning issues present: {warning_count}")
     return not reasons, tuple(reasons)
 

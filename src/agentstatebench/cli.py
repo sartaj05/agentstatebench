@@ -76,6 +76,11 @@ def _parser() -> argparse.ArgumentParser:
         help="fail if more than this number of scenarios fail",
     )
     test_parser.add_argument(
+        "--fail-on-warning",
+        action="store_true",
+        help="fail the quality gate when warning issues are present",
+    )
+    test_parser.add_argument(
         "--dry-run-migration",
         action="store_true",
         help="report state changes without importing state into the target",
@@ -160,8 +165,9 @@ def _test(args: argparse.Namespace) -> int:
         report,
         min_pass_rate=args.min_pass_rate,
         max_failures=args.max_failures,
+        fail_on_warning=args.fail_on_warning,
     )
-    if args.min_pass_rate is not None or args.max_failures is not None:
+    if args.min_pass_rate is not None or args.max_failures is not None or args.fail_on_warning:
         print(f"\nQuality gate: {'PASSED' if gate_passed else 'FAILED'}")
         for reason in gate_reasons:
             print(f"  - {reason}")
