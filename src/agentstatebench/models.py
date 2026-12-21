@@ -67,6 +67,34 @@ class StateSnapshot:
         data["fingerprint"] = self.fingerprint(redact_memory_keys=redact_memory_keys)
         return data
 
+    def diff(self, other: "StateSnapshot") -> dict[str, Any]:
+        """Return structured changes needed to move this snapshot to ``other``."""
+
+        memory_keys = set(self.memories) | set(other.memories)
+        changed_memories = {
+            key: {"before": self.memories.get(key), "after": other.memories.get(key)}
+            for key in sorted(memory_keys)
+            if self.memories.get(key) != other.memories.get(key)
+        }
+
+        def set_diff(before: tuple[str, ...], after: tuple[str, ...]) -> dict[str, list[str]]:
+            before_set = set(before)
+            after_set = set(after)
+            return {
+                "added": sorted(after_set - before_set),
+                "removed": sorted(before_set - after_set),
+            }
+
+        return {
+            "memories": {
+                "changed": changed_memories,
+                "added": sorted(set(other.memories) - set(self.memories)),
+                "removed": sorted(set(self.memories) - set(other.memories)),
+            },
+            "permissions": set_diff(self.permissions, other.permissions),
+            "tools": set_diff(self.tools, other.tools),
+        }
+
 
 @dataclass(frozen=True)
 class Scenario:
