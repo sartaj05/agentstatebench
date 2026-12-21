@@ -25,7 +25,7 @@ def records_from_dict(data: dict) -> tuple[dict, ...]:
     }
     records = [{"record_type": "summary", **summary}]
     records.extend(
-        {"record_type": "comparison", **comparison}
+        {"record_type": "comparison", "run_id": data.get("run_id"), **comparison}
         for comparison in data["comparisons"]
     )
     return tuple(records)

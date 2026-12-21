@@ -24,6 +24,7 @@ def test_jsonl_report_has_summary_and_comparison_records(tmp_path) -> None:
 
     assert records[0]["record_type"] == "summary"
     assert records[0]["summary"]["total"] == 4
+    assert records[1]["run_id"] == report.run_id
     assert [record["record_type"] for record in records[1:]] == [
         "comparison",
         "comparison",
