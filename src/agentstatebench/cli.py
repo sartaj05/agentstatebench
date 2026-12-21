@@ -123,6 +123,11 @@ def _parser() -> argparse.ArgumentParser:
     report_parser.add_argument("--output", help="write the rendered report to this path")
     report_parser.add_argument("--baseline", help="compare this report with a baseline JSON report")
     report_parser.add_argument(
+        "--baseline-history",
+        default="reports/history",
+        help="history directory used when --baseline is 'latest'",
+    )
+    report_parser.add_argument(
         "--fail-on-regression",
         action="store_true",
         help="return a failing exit code when the baseline comparison regresses",
@@ -274,7 +279,15 @@ def _report(args: argparse.Namespace) -> int:
     report = read_json_report(args.path)
     baseline_comparison = None
     if args.baseline:
-        baseline_comparison = compare_baseline(report, read_json_report(args.baseline))
+        baseline_path = args.baseline
+        if args.baseline == "latest":
+            history_paths = list_history(args.baseline_history)
+            if not history_paths:
+                raise FileNotFoundError(
+                    f"No benchmark history found in {args.baseline_history}"
+                )
+            baseline_path = history_paths[0]
+        baseline_comparison = compare_baseline(report, read_json_report(baseline_path))
         report = dict(report)
         report["baseline_comparison"] = baseline_comparison
     if args.category or args.scenario_ids or args.tags:
