@@ -145,6 +145,14 @@ def _parser() -> argparse.ArgumentParser:
     validate_parser.add_argument("path", nargs="?", default="reports/benchmark.json")
     validate_parser.add_argument("--format", choices=("text", "json"), default="text")
 
+    compare_parser = subparsers.add_parser(
+        "compare", help="compare a current report with a baseline report"
+    )
+    compare_parser.add_argument("current")
+    compare_parser.add_argument("baseline")
+    compare_parser.add_argument("--format", choices=("text", "json"), default="text")
+    compare_parser.add_argument("--fail-on-regression", action="store_true")
+
     history_parser = subparsers.add_parser("history", help="list archived benchmark reports")
     history_parser.add_argument("path", nargs="?", default="reports/history")
     history_parser.add_argument("--limit", type=int, default=10)
@@ -356,6 +364,25 @@ def _validate_report(args: argparse.Namespace) -> int:
     return 0 if not errors else 1
 
 
+def _compare(args: argparse.Namespace) -> int:
+    comparison = compare_baseline(
+        read_json_report(args.current),
+        read_json_report(args.baseline),
+    )
+    if args.format == "json":
+        print(json.dumps(comparison, indent=2))
+    else:
+        print(f"Baseline: {'PASSED' if comparison['passed'] else 'FAILED'}")
+        print(f"Regressions: {len(comparison['regressions'])}")
+        print(f"New failures: {len(comparison['new_failures'])}")
+        print(f"Fixed failures: {len(comparison['fixed_failures'])}")
+        for regression in comparison["regressions"]:
+            print(f"  - {regression}")
+    if args.fail_on_regression and not comparison["passed"]:
+        return 1
+    return 0
+
+
 def _history(args: argparse.Namespace) -> int:
     if args.limit < 1:
         raise ValueError("history --limit must be at least 1")
@@ -439,6 +466,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "test": _test,
         "report": _report,
         "validate-report": _validate_report,
+        "compare": _compare,
         "history": _history,
         "doctor": _doctor,
     }
