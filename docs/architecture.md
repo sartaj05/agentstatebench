@@ -41,6 +41,8 @@ Available report renderers are terminal text, JSON, JSON Lines, CSV, HTML, Markd
 
 The optional history writer stores each JSON report as an immutable timestamped file. `agentstatebench history` lists those files for lightweight local trend inspection.
 
+Use `agentstatebench history --format json` for machine-readable archived-run summaries.
+
 CI can use `--min-pass-rate` and `--max-failures` as quality gates. The JSON report is written before the CLI returns a failing exit code, so failed runs remain inspectable.
 
 Use `--fail-on-warning` when warning-level approximate behavior issues should fail the quality gate too.

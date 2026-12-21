@@ -105,6 +105,7 @@ def _parser() -> argparse.ArgumentParser:
     history_parser = subparsers.add_parser("history", help="list archived benchmark reports")
     history_parser.add_argument("path", nargs="?", default="reports/history")
     history_parser.add_argument("--limit", type=int, default=10)
+    history_parser.add_argument("--format", choices=("text", "json"), default="text")
 
     doctor_parser = subparsers.add_parser("doctor", help="validate configured adapters")
     doctor_parser.add_argument("path", nargs="?", default="agentstatebench.json")
@@ -224,10 +225,28 @@ def _history(args: argparse.Namespace) -> int:
         raise ValueError("history --limit must be at least 1")
     paths = list_history(args.path)[: args.limit]
     if not paths:
-        print(f"No benchmark history found in {args.path}")
+        if args.format == "json":
+            print("[]")
+        else:
+            print(f"No benchmark history found in {args.path}")
         return 0
+    entries = []
     for path in paths:
         report = load_history(path)
+        entries.append(
+            {
+                "file": path.name,
+                "project": report.get("project", "Unknown"),
+                "status": report.get("status", "unknown"),
+                "finished_at": report.get("finished_at"),
+                "summary": report.get("summary", {}),
+            }
+        )
+    if args.format == "json":
+        print(json.dumps(entries, indent=2))
+        return 0
+    for path, entry in zip(paths, entries):
+        report = entry
         summary = report.get("summary", {})
         print(
             f"{path.name}: {str(report.get('status', 'unknown')).upper()} "
