@@ -176,6 +176,7 @@ def _parser() -> argparse.ArgumentParser:
         "--category",
         choices=tuple(category.value for category in TestCategory),
     )
+    report_parser.add_argument("--status", choices=("passed", "failed"))
     report_parser.add_argument("--scenario", dest="scenario_ids", action="append", default=[])
     report_parser.add_argument("--tag", dest="tags", action="append", default=[])
     report_parser.add_argument(
@@ -371,6 +372,7 @@ def _report(args: argparse.Namespace) -> int:
         report["baseline_comparison"] = baseline_comparison
     if (
         args.category
+        or args.status
         or args.scenario_ids
         or args.tags
         or args.excluded_scenario_ids
@@ -379,6 +381,7 @@ def _report(args: argparse.Namespace) -> int:
         report = filter_report(
             report,
             category=args.category,
+            status=args.status,
             scenario_ids=tuple(args.scenario_ids),
             tags=tuple(args.tags),
             exclude_scenario_ids=tuple(args.excluded_scenario_ids),

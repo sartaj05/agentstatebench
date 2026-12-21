@@ -9,6 +9,7 @@ def filter_report(
     report: dict,
     *,
     category: str | None = None,
+    status: str | None = None,
     scenario_ids: tuple[str, ...] = (),
     tags: tuple[str, ...] = (),
     exclude_scenario_ids: tuple[str, ...] = (),
@@ -20,10 +21,13 @@ def filter_report(
     requested_tags = set(tags)
     excluded_ids = set(exclude_scenario_ids)
     excluded_tags = set(exclude_tags)
+    if status not in {None, "passed", "failed"}:
+        raise ValueError("Report status filter must be 'passed' or 'failed'")
     comparisons = [
         comparison
         for comparison in report.get("comparisons", [])
         if (category is None or comparison.get("category") == category)
+        and (status is None or comparison.get("passed") is (status == "passed"))
         and (not requested_ids or comparison.get("scenario_id") in requested_ids)
         and requested_tags.issubset(set(comparison.get("tags", [])))
         and comparison.get("scenario_id") not in excluded_ids
