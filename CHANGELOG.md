@@ -11,6 +11,11 @@ All notable changes to AgentStateBench are documented here.
 - Added benchmark run IDs, adapter state export, namespaced memory stores, and memory JSON
   import/export helpers.
 - Added advanced benchmark examples, category summaries, and stdin configuration support.
+- Added quiet, JSON/JSONL, CSV, fail-fast, baseline-aware, and quality-gate CLI workflows.
+- Added scenario isolation, iteration numbers, retry backoff, attempt metrics, detailed state
+  diffs, stable issue codes, and stronger report validation.
+- Added adapter fingerprints, state import/export redaction, namespace-aware mock memory, and
+  CSV diagnostics for config, listing, doctor, history, compare, and quality commands.
 
 ## 0.1.0
 

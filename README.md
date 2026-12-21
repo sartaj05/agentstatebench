@@ -93,7 +93,17 @@ agentstatebench report --format markdown --output reports/benchmark.md
 agentstatebench report --format junit --output reports/benchmark.xml
 agentstatebench report --format jsonl --output reports/benchmark.jsonl
 agentstatebench report --format csv --output reports/benchmark.csv
+agentstatebench list --format csv
+agentstatebench validate-report reports/benchmark.json --strict
+agentstatebench quality reports/benchmark.json --min-pass-rate 1 --max-failures 0
+agentstatebench compare reports/benchmark.json reports/previous.json --fail-on-regression
+agentstatebench export-state agentstatebench.json --output reports/source-state.json
+agentstatebench import-state agentstatebench.json reports/source-state.json --adapter target
 ```
+
+For automation, `agentstatebench test` also supports `--quiet`, `--format json` or
+`--format jsonl`, `--fail-fast`, `--isolate-scenarios`, `--repeat`, and direct baseline
+comparison with `--baseline latest --baseline-history reports/history`.
 
 The same commands work without installing the console script:
 
