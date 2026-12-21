@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from enum import StrEnum
 from typing import Any
+from uuid import uuid4
 
 
 class TestCategory(StrEnum):
@@ -194,6 +195,7 @@ class BenchmarkReport:
     finished_at: str
     migration_components: tuple[str, ...]
     comparisons: tuple[ScenarioComparison, ...]
+    run_id: str = field(default_factory=lambda: uuid4().hex)
     schema_version: str = "1.0"
     source_adapter: str = "source"
     target_adapter: str = "target"
@@ -245,6 +247,7 @@ class BenchmarkReport:
 
     def to_dict(self, *, redact_memory_keys: Iterable[str] = ()) -> dict[str, Any]:
         return {
+            "run_id": self.run_id,
             "schema_version": self.schema_version,
             "project": self.project,
             "status": self.status,
