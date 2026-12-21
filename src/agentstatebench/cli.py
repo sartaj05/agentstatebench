@@ -369,7 +369,13 @@ def _report(args: argparse.Namespace) -> int:
         baseline_comparison = compare_baseline(report, read_json_report(baseline_path))
         report = dict(report)
         report["baseline_comparison"] = baseline_comparison
-    if args.category or args.scenario_ids or args.tags:
+    if (
+        args.category
+        or args.scenario_ids
+        or args.tags
+        or args.excluded_scenario_ids
+        or args.excluded_tags
+    ):
         report = filter_report(
             report,
             category=args.category,
