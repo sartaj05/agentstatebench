@@ -5,7 +5,7 @@ AgentStateBench separates benchmark orchestration from agent-specific integratio
 ## Runtime flow
 
 1. `config.py` validates a JSON benchmark definition.
-2. `adapters.factory` builds the configured source and target adapters.
+2. `adapters.factory` builds the configured source and target adapters from its registry.
 3. `BenchmarkRunner` exports source state and imports only configured components into the target.
 4. Every scenario runs against both adapters.
 5. `comparison.py` applies the rule for that scenario category.
@@ -21,6 +21,8 @@ An adapter implements four operations:
 - `import_state(state, components)`: import only the requested components.
 
 This keeps provider details out of the benchmark engine. Memory-specific persistence follows the same pattern through the `MemoryStore` contract; the included `InMemoryMemoryStore` is used for local development. A future LangGraph or hosted-model adapter can implement the agent and memory contracts while reusing the runner, comparison rules, CLI, and report formats.
+
+Integrations can call `register_adapter("name", builder)` during application setup. A builder receives the adapter configuration and logical name, and returns an object implementing `AgentAdapter`.
 
 ## Comparison rules
 
