@@ -74,6 +74,7 @@ class Scenario:
     id: str
     category: TestCategory
     prompt: str
+    description: str | None = None
     expected: str | None = None
     metadata: dict[str, Any] = field(default_factory=dict)
     tags: tuple[str, ...] = ()
@@ -93,6 +94,10 @@ class Scenario:
         if expected is not None:
             expected = str(expected)
 
+        description = data.get("description")
+        if description is not None:
+            description = str(description)
+
         metadata = data.get("metadata", {})
         if not isinstance(metadata, dict):
             raise ValueError(f"Scenario {scenario_id!r} metadata must be an object")
@@ -105,6 +110,7 @@ class Scenario:
             id=scenario_id,
             category=category,
             prompt=prompt,
+            description=description,
             expected=expected,
             metadata=dict(metadata),
             tags=tuple(dict.fromkeys(item.strip() for item in tags if item.strip())),
@@ -147,10 +153,12 @@ class ScenarioComparison:
     target: AgentObservation
     tags: tuple[str, ...] = ()
     issues: tuple["ComparisonIssue", ...] = ()
+    description: str | None = None
 
     def to_dict(self, *, redact_memory_keys: Iterable[str] = ()) -> dict[str, Any]:
         return {
             "scenario_id": self.scenario_id,
+            "description": self.description,
             "category": self.category.value,
             "passed": self.passed,
             "differences": list(self.differences),

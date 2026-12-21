@@ -120,6 +120,7 @@ def compare_observations(
         source=source,
         target=target,
         tags=scenario.tags,
+        description=scenario.description,
         issues=tuple(
             ComparisonIssue(
                 code=f"{category.value}.difference",

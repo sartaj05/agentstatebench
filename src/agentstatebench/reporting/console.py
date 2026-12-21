@@ -17,6 +17,8 @@ def render_text(report: dict[str, Any]) -> str:
     for comparison in report.get("comparisons", []):
         status = "PASS" if comparison.get("passed") else "FAIL"
         line = f"  [{status}] {comparison.get('scenario_id')} ({comparison.get('category')})"
+        if comparison.get("description"):
+            line += f" - {comparison['description']}"
         differences = comparison.get("differences", [])
         if differences:
             line += f": {'; '.join(differences)}"

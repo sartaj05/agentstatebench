@@ -23,7 +23,7 @@ def test_markdown_report_contains_summary_and_scenarios() -> None:
     markdown = render_markdown(_report_dict())
 
     assert "# AgentStateBench benchmark" in markdown
-    assert "| memory-recall | memory | PASS |" in markdown
+    assert "| memory-recall |  | memory | PASS |" in markdown
 
 
 def test_junit_report_is_valid_xml() -> None:
