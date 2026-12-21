@@ -8,7 +8,8 @@ import sys
 from pathlib import Path
 from typing import Sequence
 
-from .adapters.factory import build_adapter
+from .adapters.factory import available_adapters, build_adapter
+from .adapters.validation import require_valid_adapter
 from .config import load_config, select_scenarios, write_default_config
 from .models import TestCategory
 from .quality import evaluate_quality_gate
@@ -95,6 +96,9 @@ def _parser() -> argparse.ArgumentParser:
     history_parser = subparsers.add_parser("history", help="list archived benchmark reports")
     history_parser.add_argument("path", nargs="?", default="reports/history")
     history_parser.add_argument("--limit", type=int, default=10)
+
+    doctor_parser = subparsers.add_parser("doctor", help="validate configured adapters")
+    doctor_parser.add_argument("path", nargs="?", default="agentstatebench.json")
 
     return parser
 
@@ -209,6 +213,24 @@ def _history(args: argparse.Namespace) -> int:
     return 0
 
 
+def _doctor(args: argparse.Namespace) -> int:
+    config = load_config(args.path)
+    source = build_adapter(config.source, name="source")
+    target = build_adapter(config.target, name="target")
+    require_valid_adapter(source)
+    require_valid_adapter(target)
+    print(f"Valid configuration: {args.path}")
+    print(f"Registered adapters: {', '.join(available_adapters())}")
+    for label, adapter in (("source", source), ("target", target)):
+        state = adapter.export_state()
+        print(
+            f"{label}: {adapter.name} "
+            f"memories={len(state.memories)} permissions={len(state.permissions)} "
+            f"tools={len(state.tools)}"
+        )
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     handlers = {
@@ -217,6 +239,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "test": _test,
         "report": _report,
         "history": _history,
+        "doctor": _doctor,
     }
     try:
         return handlers[args.command](args)

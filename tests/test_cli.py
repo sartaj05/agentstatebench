@@ -64,3 +64,14 @@ def test_cli_can_archive_and_list_history(tmp_path, capsys) -> None:
     assert len(list(history_path.glob("*.json"))) == 1
     assert "PASSED" in capsys.readouterr().out
 
+
+def test_cli_doctor_validates_configured_adapters(tmp_path, capsys) -> None:
+    config_path = tmp_path / "agentstatebench.json"
+    assert main(["init", str(config_path)]) == 0
+
+    assert main(["doctor", str(config_path)]) == 0
+
+    output = capsys.readouterr().out
+    assert "Registered adapters: mock" in output
+    assert "source: source" in output
+

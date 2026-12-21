@@ -23,6 +23,8 @@ Each failed comparison also exposes structured issues with a stable code, messag
 
 Adapter exceptions are captured as failed observations. The runner continues with later scenarios and stores the exception type and message in the report.
 
+Run `agentstatebench doctor [config]` to validate both configured adapters and inspect their initial state counts before executing scenarios.
+
 Transient scenario failures can set `metadata.retries` to a non-negative integer. The observation records how many attempts were used before success or final failure.
 
 Available report renderers are terminal text, JSON, HTML, Markdown, and JUnit XML. Markdown is useful for pull-request summaries; JUnit XML is intended for CI test-result ingestion.
