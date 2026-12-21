@@ -246,7 +246,7 @@ def _parser() -> argparse.ArgumentParser:
     quality_parser.add_argument("--min-pass-rate", type=float)
     quality_parser.add_argument("--max-failures", type=int)
     quality_parser.add_argument("--fail-on-warning", action="store_true")
-    quality_parser.add_argument("--format", choices=("text", "json"), default="text")
+    quality_parser.add_argument("--format", choices=("text", "json", "csv"), default="text")
 
     history_parser = subparsers.add_parser("history", help="list archived benchmark reports")
     history_parser.add_argument("path", nargs="?", default="reports/history")
@@ -637,6 +637,10 @@ def _quality(args: argparse.Namespace) -> int:
     )
     if args.format == "json":
         print(json.dumps({"passed": passed, "reasons": list(reasons)}, indent=2))
+    elif args.format == "csv":
+        writer = csv.writer(sys.stdout)
+        writer.writerow(["passed", "reasons"])
+        writer.writerow([passed, "; ".join(reasons)])
     else:
         print(f"Quality gate: {'PASSED' if passed else 'FAILED'}")
         for reason in reasons:
