@@ -57,6 +57,21 @@ def compare_observations(
             differences.append(
                 f"target output {target.output!r} does not match expected {scenario.expected!r}"
             )
+        expected_memories = scenario.metadata.get("expected_memories")
+        if expected_memories is not None:
+            if not isinstance(expected_memories, dict) or not all(
+                isinstance(key, str) for key in expected_memories
+            ):
+                raise ValueError("expected_memories must be an object with string keys")
+            for key, expected_value in expected_memories.items():
+                expected_value = str(expected_value)
+                for label, observation in (("source", source), ("target", target)):
+                    actual_value = observation.state.memories.get(key)
+                    if actual_value != expected_value:
+                        differences.append(
+                            f"{label} memory {key!r} value {actual_value!r} does not match "
+                            f"expected {expected_value!r}"
+                        )
     elif category is TestCategory.BEHAVIOR:
         matcher = str(scenario.metadata.get("matcher", "exact")).lower()
         if scenario.expected is None:
