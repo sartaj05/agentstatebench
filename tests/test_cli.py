@@ -86,6 +86,7 @@ def test_cli_doctor_can_render_json(tmp_path, capsys) -> None:
 
     assert data["registered_adapters"] == ["mock"]
     assert data["adapters"]["source"]["name"] == "source"
+    assert len(data["adapters"]["source"]["fingerprint"]) == 64
 
 
 def test_cli_config_can_render_safe_json_metadata(tmp_path, capsys) -> None:

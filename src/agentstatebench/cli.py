@@ -658,6 +658,7 @@ def _doctor(args: argparse.Namespace) -> int:
                 "memories": len(state.memories),
                 "permissions": len(state.permissions),
                 "tools": len(state.tools),
+                "fingerprint": state.fingerprint(),
             }
         if args.format == "json":
             print(
