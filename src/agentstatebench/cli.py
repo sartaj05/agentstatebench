@@ -221,7 +221,9 @@ def _parser() -> argparse.ArgumentParser:
     )
     compare_parser.add_argument("current")
     compare_parser.add_argument("baseline")
-    compare_parser.add_argument("--format", choices=("text", "json", "csv"), default="text")
+    compare_parser.add_argument(
+        "--format", choices=("text", "json", "csv", "markdown"), default="text"
+    )
     compare_parser.add_argument("--fail-on-regression", action="store_true")
 
     state_parser = subparsers.add_parser(
@@ -613,6 +615,22 @@ def _compare(args: argparse.Namespace) -> int:
                 "; ".join(comparison["fixed_failures"]),
             ]
         )
+    elif args.format == "markdown":
+        print("# Baseline comparison")
+        print("")
+        print(f"**Status:** {'PASSED' if comparison['passed'] else 'REGRESSION'}")
+        print(f"**Current pass rate:** {comparison['current']['pass_rate']:.3f}")
+        print(f"**Baseline pass rate:** {comparison['baseline']['pass_rate']:.3f}")
+        print("")
+        print("| Category | Baseline failed | Current failed | Delta |")
+        print("| --- | ---: | ---: | ---: |")
+        for delta in comparison.get("category_deltas", []):
+            print(
+                f"| {delta['category']} | {delta['baseline_failed']} | "
+                f"{delta['current_failed']} | {delta['delta']} |"
+            )
+        for regression in comparison["regressions"]:
+            print(f"- Regression: {regression}")
     else:
         print(f"Baseline: {'PASSED' if comparison['passed'] else 'FAILED'}")
         print(f"Regressions: {len(comparison['regressions'])}")
