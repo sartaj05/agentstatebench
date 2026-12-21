@@ -102,3 +102,8 @@ class MockAgent:
             else:
                 raise ValueError(f"Unsupported state component: {component}")
 
+    def close(self) -> None:
+        close = getattr(self._memory, "close", None)
+        if callable(close):
+            close()
+

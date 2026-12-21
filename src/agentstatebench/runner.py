@@ -19,6 +19,12 @@ def _safe_state(adapter) -> StateSnapshot:
         return StateSnapshot()
 
 
+def _close_adapter(adapter) -> None:
+    close = getattr(adapter, "close", None)
+    if callable(close):
+        close()
+
+
 def _run_adapter(adapter, scenario: Scenario) -> AgentObservation:
     retries = scenario.metadata.get("retries", 0)
     if isinstance(retries, bool) or not isinstance(retries, int) or retries < 0:
@@ -99,6 +105,7 @@ class BenchmarkRunner:
         on_scenario: Callable[[Scenario, ScenarioComparison], None] | None = None,
         apply_migration: bool = True,
         dry_run: bool = False,
+        close_adapters: bool = True,
     ) -> None:
         self.source = source
         self.target = target
@@ -108,8 +115,17 @@ class BenchmarkRunner:
         self.on_scenario = on_scenario
         self.apply_migration = apply_migration
         self.dry_run = dry_run
+        self.close_adapters = close_adapters
 
     def run(self) -> BenchmarkReport:
+        try:
+            return self._run()
+        finally:
+            if self.close_adapters:
+                _close_adapter(self.source)
+                _close_adapter(self.target)
+
+    def _run(self) -> BenchmarkReport:
         started_at = datetime.now(timezone.utc).isoformat()
         unknown_components = set(self.migration_components) - set(_STATE_COMPONENTS)
         if unknown_components:

@@ -23,3 +23,6 @@ class AgentAdapter(Protocol):
     def import_state(self, state: StateSnapshot, components: Iterable[str]) -> None:
         """Import only the requested state components."""
 
+    def close(self) -> None:
+        """Release adapter resources when the runner is finished."""
+
