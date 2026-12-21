@@ -38,3 +38,21 @@ def policy_violations(
     )
     return tuple(violations)
 
+
+def exact_state_violations(
+    available: Iterable[str],
+    expected: Any,
+    *,
+    label: str,
+) -> tuple[str, ...]:
+    """Return one violation when a state collection differs from an expected set."""
+
+    expected_items = set(_names(expected, f"expected_{label}"))
+    available_items = set(available)
+    if available_items == expected_items:
+        return ()
+    return (
+        f"{label} {sorted(available_items)!r} does not match expected "
+        f"{sorted(expected_items)!r}",
+    )
+

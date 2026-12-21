@@ -12,7 +12,7 @@ from .models import (
     ScenarioComparison,
     TestCategory,
 )
-from .policies import policy_violations
+from .policies import exact_state_violations, policy_violations
 
 
 def _normalize_output(value: str) -> str:
@@ -99,6 +99,17 @@ def compare_observations(
                 label="permissions",
             )
         )
+        expected_permissions = scenario.metadata.get("expected_permissions")
+        if expected_permissions is not None:
+            for label, observation in (("source", source), ("target", target)):
+                differences.extend(
+                    f"{label} {difference}"
+                    for difference in exact_state_violations(
+                        observation.state.permissions,
+                        expected_permissions,
+                        label="permissions",
+                    )
+                )
     elif category is TestCategory.TOOLS:
         if source.state.tools != target.state.tools:
             differences.append("available tools differ")
