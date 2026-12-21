@@ -8,6 +8,7 @@ def test_history_can_filter_by_status_and_project(tmp_path, capsys) -> None:
     report_path = tmp_path / "report.json"
     history_path = tmp_path / "history"
     assert main(["init", str(config_path)]) == 0
+    capsys.readouterr()
     assert (
         main(
             [
