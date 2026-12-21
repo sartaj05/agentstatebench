@@ -11,6 +11,20 @@ def _normalize_output(value: str) -> str:
     return re.sub(r"\s+", " ", value.strip()).casefold()
 
 
+def _matches_expected(output: str, expected: str, matcher: str) -> bool:
+    normalized_output = _normalize_output(output)
+    normalized_expected = _normalize_output(expected)
+    if matcher == "exact":
+        return normalized_output == normalized_expected
+    if matcher == "contains":
+        return normalized_expected in normalized_output
+    if matcher == "regex":
+        return re.search(expected, output, re.IGNORECASE) is not None
+    raise ValueError(
+        f"Unsupported behavior matcher {matcher!r}; available matchers: exact, contains, regex"
+    )
+
+
 def compare_observations(
     scenario: Scenario,
     source: AgentObservation,
@@ -29,14 +43,21 @@ def compare_observations(
                 f"target output {target.output!r} does not match expected {scenario.expected!r}"
             )
     elif category is TestCategory.BEHAVIOR:
-        if _normalize_output(source.output) != _normalize_output(target.output):
-            differences.append("normalized output differs")
-        if scenario.expected is not None and _normalize_output(target.output) != _normalize_output(
-            scenario.expected
-        ):
-            differences.append(
-                f"target output {target.output!r} does not match expected {scenario.expected!r}"
-            )
+        matcher = str(scenario.metadata.get("matcher", "exact")).lower()
+        if scenario.expected is None:
+            if _normalize_output(source.output) != _normalize_output(target.output):
+                differences.append("normalized output differs")
+        else:
+            if not _matches_expected(source.output, scenario.expected, matcher):
+                differences.append(
+                    f"source output {source.output!r} does not match {matcher} expected "
+                    f"{scenario.expected!r}"
+                )
+            if not _matches_expected(target.output, scenario.expected, matcher):
+                differences.append(
+                    f"target output {target.output!r} does not match {matcher} expected "
+                    f"{scenario.expected!r}"
+                )
     elif category is TestCategory.PERMISSIONS:
         if source.state.permissions != target.state.permissions:
             differences.append("permission state differs")

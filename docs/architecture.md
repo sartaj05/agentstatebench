@@ -27,7 +27,7 @@ This keeps provider details out of the benchmark engine. Memory-specific persist
 The initial rules are intentionally explicit:
 
 - `memory`: state dictionaries must match; an `expected` output is checked when supplied.
-- `behavior`: normalized source and target outputs must match; an `expected` output is also checked when supplied.
+- `behavior`: exact, `contains`, or `regex` matching can validate an `expected` output; without an expected value, normalized source and target outputs must match.
 - `permissions`: permission sets must match exactly.
 - `tools`: available tools and tool calls must match exactly.
 - `performance`: target latency must remain below the configured slowdown ratio.
