@@ -256,7 +256,9 @@ def _parser() -> argparse.ArgumentParser:
     history_parser = subparsers.add_parser("history", help="list archived benchmark reports")
     history_parser.add_argument("path", nargs="?", default="reports/history")
     history_parser.add_argument("--limit", type=int, default=10)
-    history_parser.add_argument("--format", choices=("text", "json", "csv"), default="text")
+    history_parser.add_argument(
+        "--format", choices=("text", "json", "csv", "markdown"), default="text"
+    )
     history_parser.add_argument("--status", choices=("passed", "failed"))
     history_parser.add_argument("--project", help="only include this project name")
     history_parser.add_argument("--run-id", help="only include this benchmark run ID")
@@ -748,8 +750,21 @@ def _history(args: argparse.Namespace) -> int:
             writer.writerow(
                 ["file", "run_id", "project", "status", "finished_at", "pass_rate"]
             )
+        elif args.format == "markdown":
+            print("| File | Run ID | Project | Status | Pass rate |")
+            print("| --- | --- | --- | --- | ---: |")
         else:
             print(f"No benchmark history found in {args.path}")
+        return 0
+    if args.format == "markdown":
+        print("| File | Run ID | Project | Status | Pass rate |")
+        print("| --- | --- | --- | --- | ---: |")
+        for entry in entries:
+            project = str(entry["project"]).replace("|", "\\|")
+            print(
+                f"| {entry['file']} | {entry['run_id']} | {project} | "
+                f"{str(entry['status']).upper()} | {entry['pass_rate']:.3f} |"
+            )
         return 0
     entries = []
     for path in paths:
