@@ -38,6 +38,7 @@ def _parser() -> argparse.ArgumentParser:
 
     config_parser = subparsers.add_parser("config", help="validate a benchmark config")
     config_parser.add_argument("path", nargs="?", default="agentstatebench.json")
+    config_parser.add_argument("--format", choices=("text", "json"), default="text")
 
     test_parser = subparsers.add_parser("test", help="run source-versus-target scenarios")
     test_parser.add_argument("path", nargs="?", default="agentstatebench.json")
@@ -122,6 +123,30 @@ def _init(args: argparse.Namespace) -> int:
 
 def _config(args: argparse.Namespace) -> int:
     config = load_config(args.path)
+    if args.format == "json":
+        print(
+            json.dumps(
+                {
+                    "path": args.path,
+                    "project": config.project,
+                    "schema_version": config.schema_version,
+                    "migration_components": list(config.migration_components),
+                    "source_type": config.source.get("type", "mock"),
+                    "target_type": config.target.get("type", "mock"),
+                    "scenarios": [
+                        {
+                            "id": scenario.id,
+                            "category": scenario.category.value,
+                            "description": scenario.description,
+                            "tags": list(scenario.tags),
+                        }
+                        for scenario in config.scenarios
+                    ],
+                },
+                indent=2,
+            )
+        )
+        return 0
     print(f"Valid configuration: {args.path}")
     print(f"Schema version: {config.schema_version}")
     print(f"Project: {config.project}")

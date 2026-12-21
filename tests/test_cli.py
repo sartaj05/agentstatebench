@@ -87,3 +87,17 @@ def test_cli_doctor_can_render_json(tmp_path, capsys) -> None:
     assert data["registered_adapters"] == ["mock"]
     assert data["adapters"]["source"]["name"] == "source"
 
+
+def test_cli_config_can_render_safe_json_metadata(tmp_path, capsys) -> None:
+    config_path = tmp_path / "agentstatebench.json"
+    assert main(["init", str(config_path)]) == 0
+    capsys.readouterr()
+
+    assert main(["config", str(config_path), "--format", "json"]) == 0
+    data = json.loads(capsys.readouterr().out)
+
+    assert data["schema_version"] == "1.0"
+    assert data["source_type"] == "mock"
+    assert data["scenarios"][0]["id"] == "memory-recall"
+    assert "favorite_color" not in json.dumps(data)
+

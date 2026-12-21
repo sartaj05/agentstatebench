@@ -31,6 +31,8 @@ Run `agentstatebench doctor [config]` to validate both configured adapters and i
 
 Use `agentstatebench doctor --format json` for machine-readable adapter diagnostics.
 
+Use `agentstatebench config --format json` to inspect validated configuration metadata without exposing configured memory values.
+
 The runner closes adapters by default after a run. Pass `close_adapters=False` to `BenchmarkRunner` when an integration intentionally reuses an adapter instance across runs.
 
 State-import exceptions are captured as `migration_error`; the run still emits scenario diagnostics, but the overall report status is failed.
