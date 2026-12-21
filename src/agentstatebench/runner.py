@@ -135,8 +135,12 @@ class BenchmarkRunner:
         source_state = self.source.export_state()
         target_before = self.target.export_state()
         should_apply = self.apply_migration and not self.dry_run
+        migration_error: str | None = None
         if should_apply:
-            self.target.import_state(source_state, self.migration_components)
+            try:
+                self.target.import_state(source_state, self.migration_components)
+            except Exception as exc:
+                migration_error = f"{type(exc).__name__}: {exc}"
         target_after = self.target.export_state()
 
         comparisons: list[ScenarioComparison] = []
@@ -165,6 +169,7 @@ class BenchmarkRunner:
                 applied=should_apply,
                 dry_run=self.dry_run,
             ),
+            migration_error=migration_error,
         )
 
 

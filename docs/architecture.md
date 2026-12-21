@@ -29,6 +29,8 @@ Run `agentstatebench doctor [config]` to validate both configured adapters and i
 
 The runner closes adapters by default after a run. Pass `close_adapters=False` to `BenchmarkRunner` when an integration intentionally reuses an adapter instance across runs.
 
+State-import exceptions are captured as `migration_error`; the run still emits scenario diagnostics, but the overall report status is failed.
+
 Transient scenario failures can set `metadata.retries` to a non-negative integer. The observation records how many attempts were used before success or final failure.
 
 Available report renderers are terminal text, JSON, JSON Lines, CSV, HTML, Markdown, and JUnit XML. Markdown is useful for pull-request summaries; JSON Lines and JUnit XML are intended for streaming and CI test-result ingestion, while CSV is convenient for spreadsheet analysis.

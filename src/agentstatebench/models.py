@@ -199,6 +199,7 @@ class BenchmarkReport:
     target_adapter: str = "target"
     metrics: dict[str, float | int] = field(default_factory=dict)
     migration: dict[str, Any] = field(default_factory=dict)
+    migration_error: str | None = None
 
     @classmethod
     def start_timestamp(cls) -> str:
@@ -206,7 +207,9 @@ class BenchmarkReport:
 
     @property
     def passed(self) -> bool:
-        return all(comparison.passed for comparison in self.comparisons)
+        return self.migration_error is None and all(
+            comparison.passed for comparison in self.comparisons
+        )
 
     @property
     def status(self) -> str:
@@ -244,6 +247,7 @@ class BenchmarkReport:
             "finished_at": self.finished_at,
             "migration_components": list(self.migration_components),
             "migration": dict(self.migration),
+            "migration_error": self.migration_error,
             "summary": self.summary(),
             "categories": self.category_summary(),
             "metrics": dict(self.metrics),
