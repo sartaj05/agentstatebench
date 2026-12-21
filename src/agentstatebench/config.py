@@ -3,11 +3,31 @@
 from __future__ import annotations
 
 import json
+import os
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 from .models import Scenario, TestCategory
+
+_ENVIRONMENT_VARIABLE = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}")
+
+
+def _expand_environment(value: Any) -> Any:
+    if isinstance(value, str):
+        def replace(match: re.Match[str]) -> str:
+            variable = match.group(1)
+            if variable not in os.environ:
+                raise ValueError(f"Environment variable is not set: {variable}")
+            return os.environ[variable]
+
+        return _ENVIRONMENT_VARIABLE.sub(replace, value)
+    if isinstance(value, list):
+        return [_expand_environment(item) for item in value]
+    if isinstance(value, dict):
+        return {key: _expand_environment(item) for key, item in value.items()}
+    return value
 
 
 @dataclass(frozen=True)
@@ -71,7 +91,7 @@ def load_config(path: str | Path) -> BenchmarkConfig:
 
     if not isinstance(data, dict):
         raise ValueError("Benchmark config must contain a JSON object")
-    return BenchmarkConfig.from_dict(data)
+    return BenchmarkConfig.from_dict(_expand_environment(data))
 
 
 def select_scenarios(
