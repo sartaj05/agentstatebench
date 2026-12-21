@@ -13,7 +13,7 @@ from . import __version__
 from .adapters.factory import available_adapters, build_adapter
 from .adapters.validation import require_valid_adapter
 from .config import load_config, select_scenarios, write_default_config
-from .models import TestCategory
+from .models import StateSnapshot, TestCategory
 from .quality import evaluate_quality_gate, evaluate_saved_quality_gate
 from .reporting.baseline import compare_baseline
 from .reporting.console import render_text
@@ -221,6 +221,20 @@ def _parser() -> argparse.ArgumentParser:
     state_parser.add_argument("--adapter", choices=("source", "target"), default="source")
     state_parser.add_argument("--output", default="reports/state.json")
     state_parser.add_argument("--redact-memory", action="append", default=[])
+
+    import_state_parser = subparsers.add_parser(
+        "import-state", help="import a JSON state snapshot into an adapter"
+    )
+    import_state_parser.add_argument("path", nargs="?", default="agentstatebench.json")
+    import_state_parser.add_argument("state_path")
+    import_state_parser.add_argument("--adapter", choices=("source", "target"), default="target")
+    import_state_parser.add_argument(
+        "--component",
+        dest="components",
+        action="append",
+        choices=("memories", "permissions", "tools"),
+        default=[],
+    )
 
     quality_parser = subparsers.add_parser("quality", help="evaluate a saved report quality gate")
     quality_parser.add_argument("path", nargs="?", default="reports/benchmark.json")
@@ -574,6 +588,48 @@ def _quality(args: argparse.Namespace) -> int:
     return 0 if passed else 1
 
 
+def _import_state(args: argparse.Namespace) -> int:
+    config = load_config(args.path)
+    state_data = json.loads(Path(args.state_path).read_text(encoding="utf-8"))
+    state_values = state_data.get("state", state_data)
+    if not isinstance(state_values, dict):
+        raise ValueError("State JSON must contain a state object")
+    memories = state_values.get("memories", {})
+    permissions = state_values.get("permissions", [])
+    tools = state_values.get("tools", [])
+    if not isinstance(memories, dict) or not all(
+        isinstance(key, str) and isinstance(value, str) for key, value in memories.items()
+    ):
+        raise ValueError("State memories must be an object with string keys and values")
+    if not all(isinstance(item, str) for item in (*permissions, *tools)):
+        raise ValueError("State permissions and tools must contain only strings")
+    state = StateSnapshot(
+        memories=dict(memories),
+        permissions=tuple(permissions),
+        tools=tuple(tools),
+    )
+    adapter_config = config.source if args.adapter == "source" else config.target
+    adapter = build_adapter(adapter_config, name=args.adapter)
+    components = tuple(args.components) or ("memories", "permissions", "tools")
+    try:
+        adapter.import_state(state, components)
+        print(
+            json.dumps(
+                {
+                    "adapter": args.adapter,
+                    "components": list(components),
+                    "fingerprint": adapter.export_state().fingerprint(),
+                },
+                indent=2,
+            )
+        )
+    finally:
+        close = getattr(adapter, "close", None)
+        if callable(close):
+            close()
+    return 0
+
+
 def _history(args: argparse.Namespace) -> int:
     if args.limit < 1:
         raise ValueError("history --limit must be at least 1")
@@ -702,6 +758,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "compare": _compare,
         "export-state": _export_state,
         "quality": _quality,
+        "import-state": _import_state,
         "history": _history,
         "doctor": _doctor,
     }
