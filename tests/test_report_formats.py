@@ -20,10 +20,13 @@ def _report_dict() -> dict:
 
 
 def test_markdown_report_contains_summary_and_scenarios() -> None:
-    markdown = render_markdown(_report_dict())
+    report = _report_dict()
+    markdown = render_markdown(report)
 
     assert "# AgentStateBench benchmark" in markdown
     assert "| memory-recall |  | memory | PASS |" in markdown
+    assert f"**Run ID:** {report['run_id']}" in markdown
+    assert "**Adapters:** source -> target" in markdown
 
 
 def test_console_report_contains_run_id() -> None:

@@ -15,6 +15,9 @@ def render_markdown(report: dict[str, Any]) -> str:
         f"# {report.get('project', 'AgentStateBench report')}",
         "",
         f"**Status:** {str(report.get('status', 'unknown')).upper()}",
+        f"**Run ID:** {report.get('run_id', 'unknown')}",
+        f"**Adapters:** {report.get('adapters', {}).get('source', 'source')} -> "
+        f"{report.get('adapters', {}).get('target', 'target')}",
         f"**Results:** {summary.get('passed', 0)}/{summary.get('total', 0)} passed",
         "",
         "## Categories",
