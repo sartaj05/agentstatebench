@@ -43,7 +43,7 @@ def _parser() -> argparse.ArgumentParser:
 
     config_parser = subparsers.add_parser("config", help="validate a benchmark config")
     config_parser.add_argument("path", nargs="?", default="agentstatebench.json")
-    config_parser.add_argument("--format", choices=("text", "json"), default="text")
+    config_parser.add_argument("--format", choices=("text", "json", "csv"), default="text")
 
     list_parser = subparsers.add_parser("list", help="list configured benchmark scenarios")
     list_parser.add_argument("path", nargs="?", default="agentstatebench.json")
@@ -294,6 +294,19 @@ def _config(args: argparse.Namespace) -> int:
                 indent=2,
             )
         )
+        return 0
+    if args.format == "csv":
+        writer = csv.writer(sys.stdout)
+        writer.writerow(["id", "category", "description", "tags"])
+        for scenario in config.scenarios:
+            writer.writerow(
+                [
+                    scenario.id,
+                    scenario.category.value,
+                    scenario.description or "",
+                    ",".join(scenario.tags),
+                ]
+            )
         return 0
     print(f"Valid configuration: {args.path}")
     print(f"Schema version: {config.schema_version}")
