@@ -1,0 +1,101 @@
+"""Command-line interface for AgentStateBench."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+from typing import Sequence
+
+from .adapters.factory import build_adapter
+from .config import load_config, write_default_config
+from .reporting.console import render_text
+from .reporting.html import render_html
+from .reporting.json import read_json_report, write_json_report
+from .runner import BenchmarkRunner
+
+
+def _parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="agentstatebench",
+        description="Reliability and portability testing for stateful AI agents.",
+    )
+    subparsers = parser.add_subparsers(dest="command", required=True)
+
+    init_parser = subparsers.add_parser("init", help="create a starter benchmark config")
+    init_parser.add_argument("path", nargs="?", default="agentstatebench.json")
+
+    config_parser = subparsers.add_parser("config", help="validate a benchmark config")
+    config_parser.add_argument("path", nargs="?", default="agentstatebench.json")
+
+    test_parser = subparsers.add_parser("test", help="run source-versus-target scenarios")
+    test_parser.add_argument("path", nargs="?", default="agentstatebench.json")
+    test_parser.add_argument("--output", default="reports/benchmark.json")
+
+    report_parser = subparsers.add_parser("report", help="render a saved benchmark report")
+    report_parser.add_argument("path", nargs="?", default="reports/benchmark.json")
+    report_parser.add_argument("--format", choices=("text", "json", "html"), default="text")
+    report_parser.add_argument("--output", help="write HTML to this path when format=html")
+
+    return parser
+
+
+def _init(args: argparse.Namespace) -> int:
+    path = write_default_config(args.path)
+    print(f"Created benchmark config: {path}")
+    return 0
+
+
+def _config(args: argparse.Namespace) -> int:
+    config = load_config(args.path)
+    print(f"Valid configuration: {args.path}")
+    print(f"Project: {config.project}")
+    print(f"Scenarios: {len(config.scenarios)}")
+    return 0
+
+
+def _test(args: argparse.Namespace) -> int:
+    config = load_config(args.path)
+    source = build_adapter(config.source, name="source")
+    target = build_adapter(config.target, name="target")
+    report = BenchmarkRunner(
+        source,
+        target,
+        config.scenarios,
+        project=config.project,
+        migration_components=config.migration_components,
+    ).run()
+    output_path = write_json_report(report, args.output)
+    print(render_text(report.to_dict()))
+    print(f"\nSaved JSON report: {output_path}")
+    return 0 if report.passed else 1
+
+
+def _report(args: argparse.Namespace) -> int:
+    report = read_json_report(args.path)
+    if args.format == "json":
+        print(json.dumps(report, indent=2))
+    elif args.format == "html":
+        output_path = Path(args.output or "reports/benchmark.html")
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        output_path.write_text(render_html(report), encoding="utf-8")
+        print(f"Saved HTML report: {output_path}")
+    else:
+        print(render_text(report))
+    return 0
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    args = _parser().parse_args(argv)
+    handlers = {"init": _init, "config": _config, "test": _test, "report": _report}
+    try:
+        return handlers[args.command](args)
+    except (FileExistsError, FileNotFoundError, ValueError, json.JSONDecodeError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+

@@ -1,0 +1,18 @@
+import json
+
+from agentstatebench.cli import main
+
+
+def test_cli_runs_demo_and_writes_report(tmp_path, capsys) -> None:
+    config_path = tmp_path / "agentstatebench.json"
+    report_path = tmp_path / "reports" / "benchmark.json"
+
+    assert main(["init", str(config_path)]) == 0
+    assert main(["config", str(config_path)]) == 0
+    assert main(["test", str(config_path), "--output", str(report_path)]) == 0
+    assert main(["report", str(report_path)]) == 0
+
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+    assert report["status"] == "passed"
+    assert "Status: PASSED" in capsys.readouterr().out
+
