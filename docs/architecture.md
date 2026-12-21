@@ -85,7 +85,7 @@ Integrations can call `register_adapter("name", builder)` during application set
 The initial rules are intentionally explicit:
 
 - `memory`: state dictionaries must match; an `expected` output and `metadata.expected_memories` state assertions are checked when supplied.
-- `behavior`: exact, `contains`, or `regex` matching can validate an `expected` output; without an expected value, normalized source and target outputs must match.
+- `behavior`: exact, `contains`, `regex`, or semantic `json` matching can validate an `expected` output; without an expected value, normalized source and target outputs must match.
 - `permissions`: permission sets must match exactly and can declare `required_permissions`, `forbidden_permissions`, or `expected_permissions` policy fields.
 - `tools`: available tools and tool calls must match exactly and can declare required, forbidden, or expected tool policies, including ordered `expected_tool_calls`.
 - `performance`: target latency must remain below the configured slowdown ratio.

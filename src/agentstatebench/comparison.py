@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 
 from .models import (
@@ -28,8 +29,14 @@ def _matches_expected(output: str, expected: str, matcher: str) -> bool:
         return normalized_expected in normalized_output
     if matcher == "regex":
         return re.search(expected, output, re.IGNORECASE) is not None
+    if matcher == "json":
+        try:
+            return json.loads(output) == json.loads(expected)
+        except (json.JSONDecodeError, TypeError):
+            return False
     raise ValueError(
-        f"Unsupported behavior matcher {matcher!r}; available matchers: exact, contains, regex"
+        f"Unsupported behavior matcher {matcher!r}; available matchers: "
+        "exact, contains, regex, json"
     )
 
 
