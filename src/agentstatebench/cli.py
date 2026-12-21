@@ -14,7 +14,7 @@ from .adapters.factory import available_adapters, build_adapter
 from .adapters.validation import require_valid_adapter
 from .config import load_config, select_scenarios, write_default_config
 from .models import TestCategory
-from .quality import evaluate_quality_gate
+from .quality import evaluate_quality_gate, evaluate_saved_quality_gate
 from .reporting.baseline import compare_baseline
 from .reporting.console import render_text
 from .reporting.csv import render_csv
@@ -220,6 +220,13 @@ def _parser() -> argparse.ArgumentParser:
     state_parser.add_argument("path", nargs="?", default="agentstatebench.json")
     state_parser.add_argument("--adapter", choices=("source", "target"), default="source")
     state_parser.add_argument("--output", default="reports/state.json")
+
+    quality_parser = subparsers.add_parser("quality", help="evaluate a saved report quality gate")
+    quality_parser.add_argument("path", nargs="?", default="reports/benchmark.json")
+    quality_parser.add_argument("--min-pass-rate", type=float)
+    quality_parser.add_argument("--max-failures", type=int)
+    quality_parser.add_argument("--fail-on-warning", action="store_true")
+    quality_parser.add_argument("--format", choices=("text", "json"), default="text")
 
     history_parser = subparsers.add_parser("history", help="list archived benchmark reports")
     history_parser.add_argument("path", nargs="?", default="reports/history")
@@ -548,6 +555,23 @@ def _export_state(args: argparse.Namespace) -> int:
     return 0
 
 
+def _quality(args: argparse.Namespace) -> int:
+    report = read_json_report(args.path)
+    passed, reasons = evaluate_saved_quality_gate(
+        report,
+        min_pass_rate=args.min_pass_rate,
+        max_failures=args.max_failures,
+        fail_on_warning=args.fail_on_warning,
+    )
+    if args.format == "json":
+        print(json.dumps({"passed": passed, "reasons": list(reasons)}, indent=2))
+    else:
+        print(f"Quality gate: {'PASSED' if passed else 'FAILED'}")
+        for reason in reasons:
+            print(f"  - {reason}")
+    return 0 if passed else 1
+
+
 def _history(args: argparse.Namespace) -> int:
     if args.limit < 1:
         raise ValueError("history --limit must be at least 1")
@@ -674,6 +698,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "validate-report": _validate_report,
         "compare": _compare,
         "export-state": _export_state,
+        "quality": _quality,
         "history": _history,
         "doctor": _doctor,
     }
