@@ -271,6 +271,17 @@ class BenchmarkReport:
         total = len(self.comparisons)
         return 1.0 if total == 0 else self.summary()["passed"] / total
 
+    @property
+    def duration_ms(self) -> float:
+        """Return elapsed wall-clock time when report timestamps are parseable."""
+
+        try:
+            started = datetime.fromisoformat(self.started_at.replace("Z", "+00:00"))
+            finished = datetime.fromisoformat(self.finished_at.replace("Z", "+00:00"))
+        except ValueError:
+            return 0.0
+        return round(max((finished - started).total_seconds() * 1000, 0.0), 3)
+
     def summary(self) -> dict[str, int]:
         total = len(self.comparisons)
         passed = sum(comparison.passed for comparison in self.comparisons)
@@ -306,6 +317,7 @@ class BenchmarkReport:
             },
             "started_at": self.started_at,
             "finished_at": self.finished_at,
+            "duration_ms": self.duration_ms,
             "migration_components": list(self.migration_components),
             "migration": dict(self.migration),
             "migration_error": self.migration_error,
