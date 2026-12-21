@@ -222,7 +222,7 @@ def _parser() -> argparse.ArgumentParser:
     compare_parser.add_argument("current")
     compare_parser.add_argument("baseline")
     compare_parser.add_argument(
-        "--format", choices=("text", "json", "csv", "markdown"), default="text"
+        "--format", choices=("text", "json", "jsonl", "csv", "markdown"), default="text"
     )
     compare_parser.add_argument("--fail-on-regression", action="store_true")
 
@@ -591,6 +591,20 @@ def _compare(args: argparse.Namespace) -> int:
     )
     if args.format == "json":
         print(json.dumps(comparison, indent=2))
+    elif args.format == "jsonl":
+        print(
+            json.dumps(
+                {"record_type": "summary", **comparison},
+                separators=(",", ":"),
+            )
+        )
+        for delta in comparison.get("category_deltas", []):
+            print(
+                json.dumps(
+                    {"record_type": "category_delta", **delta},
+                    separators=(",", ":"),
+                )
+            )
     elif args.format == "csv":
         writer = csv.writer(sys.stdout)
         writer.writerow(
