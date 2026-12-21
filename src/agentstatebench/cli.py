@@ -140,6 +140,11 @@ def _parser() -> argparse.ArgumentParser:
         help="restore each adapter to its post-migration state before every scenario",
     )
     test_parser.add_argument(
+        "--fail-fast",
+        action="store_true",
+        help="stop after the first failed scenario comparison",
+    )
+    test_parser.add_argument(
         "--quiet",
         action="store_true",
         help="suppress normal benchmark and quality-gate output",
@@ -353,6 +358,7 @@ def _test(args: argparse.Namespace) -> int:
         dry_run=args.dry_run_migration,
         repeat=args.repeat,
         isolate_scenarios=args.isolate_scenarios,
+        fail_fast=args.fail_fast,
     ).run()
     redact_memory_keys = tuple(args.redact_memory)
     output_path = write_json_report(
