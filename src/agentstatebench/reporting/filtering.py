@@ -11,17 +11,23 @@ def filter_report(
     category: str | None = None,
     scenario_ids: tuple[str, ...] = (),
     tags: tuple[str, ...] = (),
+    exclude_scenario_ids: tuple[str, ...] = (),
+    exclude_tags: tuple[str, ...] = (),
 ) -> dict:
     """Return a filtered report copy with consistent summaries and metrics."""
 
     requested_ids = set(scenario_ids)
     requested_tags = set(tags)
+    excluded_ids = set(exclude_scenario_ids)
+    excluded_tags = set(exclude_tags)
     comparisons = [
         comparison
         for comparison in report.get("comparisons", [])
         if (category is None or comparison.get("category") == category)
         and (not requested_ids or comparison.get("scenario_id") in requested_ids)
         and requested_tags.issubset(set(comparison.get("tags", [])))
+        and comparison.get("scenario_id") not in excluded_ids
+        and not excluded_tags.intersection(comparison.get("tags", []))
     ]
     if not comparisons:
         raise ValueError("Report filters matched no scenarios")

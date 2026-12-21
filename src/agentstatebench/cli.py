@@ -178,6 +178,12 @@ def _parser() -> argparse.ArgumentParser:
     )
     report_parser.add_argument("--scenario", dest="scenario_ids", action="append", default=[])
     report_parser.add_argument("--tag", dest="tags", action="append", default=[])
+    report_parser.add_argument(
+        "--exclude-scenario", dest="excluded_scenario_ids", action="append", default=[]
+    )
+    report_parser.add_argument(
+        "--exclude-tag", dest="excluded_tags", action="append", default=[]
+    )
 
     validate_parser = subparsers.add_parser(
         "validate-report", help="validate a saved benchmark report"
@@ -369,6 +375,8 @@ def _report(args: argparse.Namespace) -> int:
             category=args.category,
             scenario_ids=tuple(args.scenario_ids),
             tags=tuple(args.tags),
+            exclude_scenario_ids=tuple(args.excluded_scenario_ids),
+            exclude_tags=tuple(args.excluded_tags),
         )
     if args.format == "json":
         rendered = json.dumps(report, indent=2)
