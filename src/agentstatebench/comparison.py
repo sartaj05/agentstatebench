@@ -111,6 +111,24 @@ def compare_observations(
             differences.append(
                 f"target latency {target.latency_ms:.3f}ms exceeds {ratio:g}x source latency"
             )
+        max_latency = scenario.metadata.get("max_latency_ms")
+        if max_latency is not None:
+            max_latency = float(max_latency)
+            if max_latency < 0:
+                raise ValueError("max_latency_ms must be non-negative")
+            if target.latency_ms > max_latency:
+                differences.append(
+                    f"target latency {target.latency_ms:.3f}ms exceeds {max_latency:g}ms budget"
+                )
+        max_tokens = scenario.metadata.get("max_token_count")
+        if max_tokens is not None:
+            max_tokens = int(max_tokens)
+            if max_tokens < 0:
+                raise ValueError("max_token_count must be non-negative")
+            if target.token_count is not None and target.token_count > max_tokens:
+                differences.append(
+                    f"target token count {target.token_count} exceeds {max_tokens} budget"
+                )
 
     return ScenarioComparison(
         scenario_id=scenario.id,
