@@ -40,6 +40,31 @@ def _matches_expected(output: str, expected: str, matcher: str) -> bool:
     )
 
 
+def _append_set_diff(
+    differences: list[str], label: str, source: set[str], target: set[str]
+) -> None:
+    added = sorted(target - source)
+    removed = sorted(source - target)
+    if added:
+        differences.append(f"{label} added in target: {added!r}")
+    if removed:
+        differences.append(f"{label} removed from target: {removed!r}")
+
+
+def _append_memory_diff(
+    differences: list[str], source: dict[str, str], target: dict[str, str]
+) -> None:
+    added = sorted(set(target) - set(source))
+    removed = sorted(set(source) - set(target))
+    changed = sorted(key for key in set(source) & set(target) if source[key] != target[key])
+    if added:
+        differences.append(f"memory keys added in target: {added!r}")
+    if removed:
+        differences.append(f"memory keys removed from target: {removed!r}")
+    if changed:
+        differences.append(f"memory values changed: {changed!r}")
+
+
 def compare_observations(
     scenario: Scenario,
     source: AgentObservation,
@@ -60,6 +85,7 @@ def compare_observations(
     elif category is TestCategory.MEMORY:
         if source.state.memories != target.state.memories:
             differences.append("memory state differs")
+            _append_memory_diff(differences, source.state.memories, target.state.memories)
         if scenario.expected is not None and target.output != scenario.expected:
             differences.append(
                 f"target output {target.output!r} does not match expected {scenario.expected!r}"
@@ -98,6 +124,12 @@ def compare_observations(
     elif category is TestCategory.PERMISSIONS:
         if source.state.permissions != target.state.permissions:
             differences.append("permission state differs")
+            _append_set_diff(
+                differences,
+                "permissions",
+                set(source.state.permissions),
+                set(target.state.permissions),
+            )
         differences.extend(
             policy_violations(
                 target.state.permissions,
@@ -131,6 +163,12 @@ def compare_observations(
                 )
         if source.state.tools != target.state.tools:
             differences.append("available tools differ")
+            _append_set_diff(
+                differences,
+                "tools",
+                set(source.state.tools),
+                set(target.state.tools),
+            )
         if source.tool_calls != target.tool_calls:
             differences.append("tool calls differ")
         differences.extend(
