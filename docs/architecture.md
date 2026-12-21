@@ -19,6 +19,8 @@ Scenarios may include a `tags` array. The CLI `--tag` filter requires every requ
 
 Configuration loading expands `${VARIABLE}` placeholders recursively in objects and arrays before validation.
 
+Benchmark configurations use schema version `1.0` today. The field is optional for backwards compatibility, but an explicitly unsupported version is rejected.
+
 Each failed comparison also exposes structured issues with a stable code, message, and severity. Approximate behavior matchers use warning severity; strict state and access-control differences remain errors.
 
 Adapter exceptions are captured as failed observations. The runner continues with later scenarios and stores the exception type and message in the report.

@@ -107,6 +107,7 @@ The starter configuration is written to `agentstatebench.json`. A minimal source
 
 ```json
 {
+  "schema_version": "1.0",
   "project": "Local migration check",
   "migration": { "components": ["memories"] },
   "source": {

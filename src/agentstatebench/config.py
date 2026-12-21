@@ -12,6 +12,7 @@ from typing import Any
 from .models import Scenario, TestCategory
 
 _ENVIRONMENT_VARIABLE = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}")
+CONFIG_SCHEMA_VERSION = "1.0"
 
 
 def _expand_environment(value: Any) -> Any:
@@ -39,16 +40,23 @@ class BenchmarkConfig:
     target: dict[str, Any]
     scenarios: tuple[Scenario, ...]
     migration_components: tuple[str, ...] = ("memories",)
+    schema_version: str = CONFIG_SCHEMA_VERSION
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> "BenchmarkConfig":
         project = data.get("project", "AgentStateBench benchmark")
+        schema_version = str(data.get("schema_version", CONFIG_SCHEMA_VERSION))
         source = data.get("source")
         target = data.get("target")
         scenarios = data.get("scenarios")
 
         if not isinstance(project, str) or not project.strip():
             raise ValueError("Config field 'project' must be a non-empty string")
+        if schema_version != CONFIG_SCHEMA_VERSION:
+            raise ValueError(
+                f"Unsupported config schema version {schema_version!r}; "
+                f"supported version: {CONFIG_SCHEMA_VERSION}"
+            )
         if not isinstance(source, dict) or not isinstance(target, dict):
             raise ValueError("Config fields 'source' and 'target' must be objects")
         if not isinstance(scenarios, list) or not scenarios:
@@ -74,6 +82,7 @@ class BenchmarkConfig:
             target=dict(target),
             scenarios=parsed_scenarios,
             migration_components=tuple(components),
+            schema_version=schema_version,
         )
 
 
@@ -127,6 +136,7 @@ def default_config() -> dict[str, Any]:
     """Return a small, deterministic configuration suitable for a first run."""
 
     return {
+        "schema_version": CONFIG_SCHEMA_VERSION,
         "project": "AgentStateBench local demo",
         "migration": {"components": ["memories"]},
         "source": {

@@ -116,6 +116,7 @@ def _init(args: argparse.Namespace) -> int:
 def _config(args: argparse.Namespace) -> int:
     config = load_config(args.path)
     print(f"Valid configuration: {args.path}")
+    print(f"Schema version: {config.schema_version}")
     print(f"Project: {config.project}")
     print(f"Scenarios: {len(config.scenarios)}")
     return 0
