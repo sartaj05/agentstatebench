@@ -155,6 +155,13 @@ def _parser() -> argparse.ArgumentParser:
     compare_parser.add_argument("--format", choices=("text", "json"), default="text")
     compare_parser.add_argument("--fail-on-regression", action="store_true")
 
+    state_parser = subparsers.add_parser(
+        "export-state", help="export configured adapter state as JSON"
+    )
+    state_parser.add_argument("path", nargs="?", default="agentstatebench.json")
+    state_parser.add_argument("--adapter", choices=("source", "target"), default="source")
+    state_parser.add_argument("--output", default="reports/state.json")
+
     history_parser = subparsers.add_parser("history", help="list archived benchmark reports")
     history_parser.add_argument("path", nargs="?", default="reports/history")
     history_parser.add_argument("--limit", type=int, default=10)
@@ -404,6 +411,31 @@ def _compare(args: argparse.Namespace) -> int:
     return 0
 
 
+def _export_state(args: argparse.Namespace) -> int:
+    config = load_config(args.path)
+    adapter_config = config.source if args.adapter == "source" else config.target
+    adapter = build_adapter(adapter_config, name=args.adapter)
+    try:
+        data = {
+            "project": config.project,
+            "adapter": args.adapter,
+            "state": adapter.export_state().to_dict(),
+        }
+    finally:
+        close = getattr(adapter, "close", None)
+        if callable(close):
+            close()
+    rendered = json.dumps(data, indent=2) + "\n"
+    if args.output == "-":
+        print(rendered, end="")
+    else:
+        output_path = Path(args.output)
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        output_path.write_text(rendered, encoding="utf-8")
+        print(f"Saved state JSON: {output_path}")
+    return 0
+
+
 def _history(args: argparse.Namespace) -> int:
     if args.limit < 1:
         raise ValueError("history --limit must be at least 1")
@@ -488,6 +520,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "report": _report,
         "validate-report": _validate_report,
         "compare": _compare,
+        "export-state": _export_state,
         "history": _history,
         "doctor": _doctor,
     }
