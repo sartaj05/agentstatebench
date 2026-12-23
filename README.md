@@ -6,7 +6,7 @@ AgentStateBench runs the same scenarios against a source agent and a target agen
 
 ## Current status
 
-The foundation release includes:
+The foundation release is an Alpha-quality local benchmark runner. It includes:
 
 - A Python 3.11+ package with a stable adapter contract.
 - JSON configuration with validation and a starter config generator.
@@ -15,6 +15,10 @@ The foundation release includes:
 - Category-aware comparison rules.
 - JSON, terminal, and self-contained HTML reports.
 - CLI smoke tests and GitHub Actions CI.
+
+The current implementation also includes Markdown, CSV, JSON Lines, JUnit, baseline,
+history, quality-gate, state export/import, redaction, retry, scenario isolation, and
+report-validation workflows.
 
 Provider and framework integrations are not implemented yet. They should be added as adapters without changing the runner or report formats.
 
@@ -167,13 +171,21 @@ CI runs the local example benchmark and uploads JSON, JUnit, and history reports
 
 ## Roadmap
 
-- [x] Foundation package, config, local adapter, runner, and reports.
-- [ ] Public adapter interface examples and contract tests.
-- [ ] Memory export/import adapters.
-- [ ] Behavioral regression and approximate evaluators.
-- [ ] Permission and tool policy adapters.
-- [ ] LangGraph, Mem0, SQLite, PostgreSQL, and Ollama integrations.
-- [ ] Benchmark history and richer HTML reports.
+### Completed foundation
+
+- [x] Python package, configuration validation, CLI, local MockAgent, runner, and reports.
+- [x] Selective memory migration and permission/tool comparison policies.
+- [x] Exact, contains, regex, semantic JSON, retry, isolation, and performance checks.
+- [x] Baselines, history, quality gates, state fingerprints, redaction, and report validation.
+- [x] JSON, JSONL, CSV, HTML, Markdown, JUnit, and terminal reporting.
+
+### Next implementation milestones
+
+- [ ] Public adapter examples and reusable adapter contract tests.
+- [ ] Real provider and framework adapters, beginning with one optional integration.
+- [ ] Package build and release automation.
+- [ ] Scenario and report schemas for external tooling.
+- [ ] Larger integration-scale performance and security benchmarks.
 
 ## License
 

@@ -1,0 +1,549 @@
+# AgentStateBench
+
+### Open-source reliability and portability testing for stateful AI agents.
+
+[![Python](https://img.shields.io/badge/Python-3.11%2B-blue)](https://www.python.org/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![Status](https://img.shields.io/badge/Status-Early%20Development-orange)]()
+
+**AgentStateBench** is an open-source testing framework designed to evaluate whether an AI agent can preserve its memory, behavior, permissions, and tool capabilities when migrated between models, frameworks, or memory backends.
+
+## Current implementation status
+
+The repository contains a working Alpha foundation release. The local workflow is
+implemented and tested without credentials or paid services. It includes a deterministic
+MockAgent, source-versus-target orchestration, selective state migration, category-aware
+comparison rules, configuration validation, CLI commands, multiple report formats,
+baseline and history workflows, quality gates, state fingerprints, retries, scenario
+isolation, and report validation.
+
+Real provider and framework integrations are not implemented yet. They should be added
+behind the adapter contract and covered by integration tests before the project is
+described as production-launch-ready.
+
+AI agents are becoming increasingly stateful. They remember previous interactions, use external tools, access databases, and maintain context over time.
+
+But what happens when an organization changes its AI provider, agent framework, or memory infrastructure?
+
+Will the agent remember important information? Will its permissions remain intact? Will it execute tools correctly? Will its behavior change unexpectedly?
+
+AgentStateBench aims to make these questions testable.
+
+---
+
+## Table of Contents
+
+- [The Problem](#the-problem)
+- [Our Solution](#our-solution)
+- [Key Features](#key-features)
+- [How It Works](#how-it-works)
+- [Architecture](#architecture)
+- [Supported Integrations](#supported-integrations)
+- [Installation](#installation)
+- [Quick Start](#quick-start)
+- [Example Test](#example-test)
+- [Reports](#reports)
+- [Roadmap](#roadmap)
+- [Who Is This For?](#who-is-this-for)
+- [Contributing](#contributing)
+- [Security](#security)
+- [License](#license)
+
+---
+
+## The Problem
+
+Modern AI agents depend on more than a language model.
+
+They may depend on:
+
+- Long-term memory.
+- Conversation history.
+- External tools.
+- User permissions.
+- Database connections.
+- Agent frameworks.
+- Model providers.
+- Persistent state.
+
+Organizations may eventually need to migrate an agent from one provider or infrastructure component to another.
+
+For example:
+
+- Moving from one LLM provider to another.
+- Migrating from one agent framework to another.
+- Moving memory from one database to another.
+- Replacing a tool integration.
+- Changing an agent's infrastructure.
+
+A migration can introduce unexpected problems:
+
+- Important memories disappear.
+- Historical information becomes inaccessible.
+- Tool permissions change.
+- The agent starts behaving differently.
+- Memory retrieval becomes less accurate.
+- Previously working workflows stop working.
+
+Traditional unit tests and API tests do not necessarily verify these long-term agent behaviors.
+
+**There should be a repeatable way to test agent state and behavior before and after migration.**
+
+---
+
+## Our Solution
+
+AgentStateBench provides a testing framework that compares an AI agent before and after migration.
+
+It executes predefined test scenarios against both environments and compares their results.
+
+The framework focuses on five major testing areas:
+
+### 1. Memory Preservation
+
+Verify whether important memories survive migration.
+
+Examples:
+
+- User preferences.
+- Historical conversations.
+- Business rules.
+- Important facts.
+- Long-term context.
+
+### 2. Behavioral Consistency
+
+Check whether an agent produces acceptable behavior after migration.
+
+Examples:
+
+- Following instructions.
+- Maintaining expected workflows.
+- Producing structured outputs.
+- Respecting defined behavioral constraints.
+
+### 3. Permission Integrity
+
+Verify that migration does not accidentally change access permissions.
+
+Examples:
+
+- Read-only access remains read-only.
+- Unauthorized tools remain inaccessible.
+- User-level access boundaries remain intact.
+- Restricted actions are still blocked.
+
+### 4. Tool Compatibility
+
+Verify whether tools and integrations continue to work.
+
+Examples:
+
+- Function calling.
+- API integrations.
+- Database operations.
+- Tool input and output compatibility.
+
+### 5. Performance Comparison
+
+Compare measurable properties such as:
+
+- Response latency.
+- Token usage, when available.
+- Execution success rate.
+- Memory retrieval accuracy.
+- Test execution cost, when available.
+
+---
+
+## Key Features
+
+The following table describes the current implementation. External integrations remain
+planned until an adapter and integration tests are added.
+
+| Feature | Description | Status |
+|---|---|---|
+| Agent comparison | Compare source and target agent results | Implemented |
+| Memory testing | Verify memory preservation, migration, and retrieval | Implemented |
+| Behavior testing | Compare exact, contains, regex, and semantic JSON behavior | Implemented |
+| Permission testing | Test access-control invariants and policies | Implemented |
+| Tool testing | Validate tools, tool calls, and tool policies | Implemented |
+| Performance metrics | Measure latency, retries, tokens, and budgets | Implemented |
+| JSON reports | Generate machine-readable reports | Implemented |
+| HTML reports | Generate human-readable reports | Implemented |
+| CI integration | Run tests, quality gates, and report artifacts in GitHub Actions | Implemented |
+| Local execution | Run deterministic tests without paid cloud services | Implemented |
+| Baselines and history | Compare regressions and archive benchmark runs | Implemented |
+| State export and redaction | Export selected state and redact sensitive memory values | Implemented |
+
+---
+
+## How It Works
+
+AgentStateBench uses a source-versus-target testing model.
+
+1. Define an agent and its expected behavior.
+2. Capture the relevant test scenarios and state.
+3. Configure the source agent.
+4. Configure the target agent.
+5. Execute identical test scenarios.
+6. Compare the results.
+7. Generate a migration report.
+
+Example workflow:
+
+```text
+              AgentStateBench
+                     |
+          -----------------------
+          |                     |
+     Source Agent          Target Agent
+          |                     |
+     Test Scenarios        Test Scenarios
+          |                     |
+          ----------- -----------
+                     |
+              Comparison Engine
+                     |
+          -----------------------
+          |          |          |
+        Memory    Behavior   Security
+          |          |          |
+          -----------------------
+                     |
+               Test Report
+```
+
+The framework distinguishes between strict invariants, such as permissions and state,
+and approximate comparisons, such as natural-language responses.
+
+---
+
+## Architecture
+
+The current architecture is implemented as a Python package under `src/agentstatebench`.
+The source tree below is a conceptual view; the concrete module boundaries are documented
+in `docs/architecture.md`.
+
+```text
+agentstatebench/
+|
+├── agentstatebench/
+│   ├── cli/
+│   ├── core/
+│   ├── adapters/
+│   ├── tests/
+│   │   ├── memory/
+│   │   ├── behavior/
+│   │   ├── permissions/
+│   │   └── tools/
+│   ├── comparison/
+│   ├── reporting/
+│   └── schemas/
+|
+├── examples/
+├── tests/
+├── docs/
+├── .github/
+│   └── workflows/
+├── pyproject.toml
+├── README.md
+├── CONTRIBUTING.md
+├── SECURITY.md
+└── LICENSE
+```
+
+### Main Components
+
+**CLI**
+
+Provides commands to configure and execute test runs.
+
+**Runner and comparison engine**
+
+`runner.py` coordinates migration and scenario execution while `comparison.py` applies
+category-specific comparison rules.
+
+**Adapter Layer**
+
+Provides a common interface for different agent frameworks, models, and memory systems.
+
+**Test Engine**
+
+Runs memory, behavioral, permission, and tool compatibility tests.
+
+**Comparison Engine**
+
+Compares source and target results using configurable evaluation rules.
+
+**Reporting Engine**
+
+Produces terminal, JSON, JSONL, CSV, HTML, Markdown, JUnit, baseline, history, and
+quality-gate outputs.
+
+---
+
+## Supported Integrations
+
+The project will begin with a local testing environment.
+
+Potential integrations include:
+
+| Technology | Purpose |
+|---|---|
+| LangGraph | Agent framework |
+| Mem0 | Agent memory |
+| PostgreSQL | Persistent storage |
+| SQLite | Local persistent memory store available in the foundation release |
+| Qdrant | Vector database |
+| OpenAI-compatible APIs | Model integration |
+| Ollama | Local model execution |
+| pytest | Test execution |
+| GitHub Actions | Continuous integration |
+
+Integrations will be added gradually. Not every integration is available in the initial release.
+
+---
+
+## Installation
+
+### Requirements
+
+- Python 3.11 or newer.
+- Git.
+- pip.
+- An operating system that supports Python.
+
+### Clone the repository
+
+```bash
+git clone https://github.com/YOUR_USERNAME/agentstatebench.git
+
+cd agentstatebench
+```
+
+### Create a virtual environment
+
+Linux/macOS:
+
+```bash
+python -m venv .venv
+source .venv/bin/activate
+```
+
+Windows:
+
+```powershell
+python -m venv .venv
+.venv\Scripts\activate
+```
+
+### Install dependencies
+
+```bash
+pip install -e ".[dev]"
+```
+
+The package is currently an Alpha foundation release and is installed directly from the repository.
+
+---
+
+## Quick Start
+
+The current CLI experience is:
+
+```bash
+agentstatebench init
+```
+
+Configure your source and target agents:
+
+```bash
+agentstatebench config
+```
+
+Run the migration tests:
+
+```bash
+agentstatebench test
+```
+
+Generate a report:
+
+```bash
+agentstatebench report
+```
+
+These commands are implemented and exercised by the test suite and CI workflow. The
+complete CLI also includes `doctor`, `list`, `validate-report`, `compare`, `quality`,
+`history`, `export-state`, and `import-state` commands.
+
+---
+
+## Example Test
+
+An illustrative test using the planned pytest-style API:
+
+```python
+from agentstatebench import AgentTest
+from agentstatebench.assertions import (
+    assert_memory_preserved,
+    assert_permission_unchanged,
+)
+
+def test_agent_migration(source_agent, target_agent):
+
+    result = AgentTest.compare(
+        source=source_agent,
+        target=target_agent,
+    )
+
+    assert_memory_preserved(result)
+
+    assert_permission_unchanged(result)
+```
+
+The API is illustrative and may change during early development.
+
+---
+
+## Reports
+
+Benchmark runs produce structured evidence for developers, pull requests, dashboards,
+and CI systems. Supported renderers are terminal text, JSON, JSON Lines, CSV, HTML,
+Markdown, and JUnit XML. Reports include run IDs, pass rates, latency metrics, issue
+codes, migration summaries, and optional redaction.
+
+Example:
+
+```json
+{
+  "project": "AgentStateBench",
+  "status": "completed",
+  "summary": {
+    "total_tests": 20,
+    "passed": 17,
+    "failed": 3
+  },
+  "categories": {
+    "memory": "passed",
+    "behavior": "warning",
+    "permissions": "passed",
+    "tools": "failed"
+  }
+}
+```
+
+This is an example report, not a real benchmark result.
+
+---
+
+## Roadmap
+
+### Completed foundation
+
+- [x] Python package, configuration validation, CLI, local MockAgent, runner, and reports.
+- [x] Selective memory migration and permission/tool comparison policies.
+- [x] Exact, contains, regex, semantic JSON, retry, isolation, and performance checks.
+- [x] Baselines, history, quality gates, state fingerprints, redaction, and report validation.
+- [x] JSON, JSONL, CSV, HTML, Markdown, JUnit, and terminal reporting.
+
+### Next implementation milestones
+
+- [ ] Public adapter examples and reusable adapter contract tests.
+- [ ] Real provider and framework adapters, beginning with one optional integration.
+- [ ] Package build and release automation.
+- [ ] Scenario and report schemas for external tooling.
+- [ ] Larger integration-scale performance and security benchmarks.
+
+---
+
+## Who Is This For?
+
+- AI engineers.
+- Machine learning engineers.
+- Backend developers.
+- Agent platform developers.
+- AI infrastructure teams.
+- Enterprise engineering teams.
+- Researchers working on agent reliability.
+
+---
+
+## Contributing
+
+Contributions are welcome!
+
+You can help by:
+
+- Reporting bugs.
+- Adding test scenarios.
+- Developing integrations.
+- Improving documentation.
+- Writing unit tests.
+- Suggesting new evaluation methods.
+
+Before submitting a pull request:
+
+1. Open or identify an issue.
+2. Create a feature branch.
+3. Add tests for your changes.
+4. Run the test suite.
+5. Submit a pull request.
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for more information.
+
+---
+
+## Security
+
+Security is an important part of AgentStateBench.
+
+The project aims to provide tests for:
+
+- Permission preservation.
+- Unauthorized tool execution.
+- Memory isolation.
+- Sensitive information exposure.
+- Access-control regressions.
+
+Please report vulnerabilities privately using the process described in [SECURITY.md](SECURITY.md).
+
+---
+
+## License
+
+AgentStateBench is released under the MIT License.
+
+See the [LICENSE](LICENSE) file for details.
+
+---
+
+## Vision
+
+Our vision is to make AI agent migration measurable, testable, and reliable.
+
+As organizations adopt more sophisticated AI agents, they should be able to change providers, frameworks, and infrastructure without blindly trusting that their agents will continue working correctly.
+
+**Build reliable agents. Test every migration. Preserve what matters.**
+
+---
+
+**Project:** AgentStateBench
+**Category:** AI Infrastructure / Testing / Reliability
+**Language:** Python
+**License:** MIT
+
+
+
+Repository 1
+agentstatebench
+Public
+
+Description:
+
+Open-source reliability and portability testing for stateful AI agents.
+
+Suggested URL:
+
+https://github.com/YOUR_USERNAME/agentstatebench
