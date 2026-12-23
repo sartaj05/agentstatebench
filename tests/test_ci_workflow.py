@@ -17,3 +17,14 @@ def test_ci_runs_benchmark_and_uploads_reports() -> None:
     assert "agentstatebench export-state" in workflow
     assert "actions/upload-artifact@v4" in workflow
 
+
+def test_release_workflow_builds_and_publishes_distribution() -> None:
+    workflow = Path(".github/workflows/release.yml").read_text(encoding="utf-8")
+
+    assert "types: [published]" in workflow
+    assert "python -m build --sdist --wheel" in workflow
+    assert "python -m twine check dist/*" in workflow
+    assert "actions/download-artifact@v4" in workflow
+    assert "pypa/gh-action-pypi-publish@release/v1" in workflow
+    assert "id-token: write" in workflow
+

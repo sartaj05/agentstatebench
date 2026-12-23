@@ -462,7 +462,8 @@ This is an example report, not a real benchmark result.
 - [ ] Public adapter examples and reusable adapter contract tests.
 - [ ] Real provider and framework adapters, beginning with one optional integration.
 - [x] Package build validation in development dependencies and CI.
-- [ ] Release automation and package publishing.
+- [x] GitHub Release workflow with PyPI trusted publishing.
+- [ ] First public package publication and repository trusted-publisher configuration.
 - [ ] Scenario and report schemas for external tooling.
 - [ ] Larger integration-scale performance and security benchmarks.
 
@@ -525,6 +526,10 @@ Validate the source distribution and wheel locally:
 ```powershell
 python -m build --sdist --wheel
 ```
+
+Publishing a GitHub Release starts `.github/workflows/release.yml`, which reruns lint and
+tests, builds the source distribution and wheel, checks the package metadata, and publishes
+the artifacts through PyPI trusted publishing.
 
 ---
 

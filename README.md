@@ -198,6 +198,9 @@ python -m build --sdist --wheel
 To integrate a real agent, implement the `AgentAdapter` protocol in `src/agentstatebench/adapters/` and extend the adapter factory. See [docs/architecture.md](docs/architecture.md).
 
 CI runs the local example benchmark and uploads JSON, JUnit, and history reports as build artifacts.
+Publishing a GitHub Release starts `.github/workflows/release.yml`, which reruns lint and
+tests, builds the source distribution and wheel, checks the package metadata, and publishes
+the artifacts through PyPI trusted publishing.
 
 ## Roadmap
 
@@ -214,7 +217,8 @@ CI runs the local example benchmark and uploads JSON, JUnit, and history reports
 - [ ] Public adapter examples and reusable adapter contract tests.
 - [ ] Real provider and framework adapters, beginning with one optional integration.
 - [x] Package build validation in development dependencies and CI.
-- [ ] Release automation and package publishing.
+- [x] GitHub Release workflow with PyPI trusted publishing.
+- [ ] First public package publication and repository trusted-publisher configuration.
 - [ ] Scenario and report schemas for external tooling.
 - [ ] Larger integration-scale performance and security benchmarks.
 
