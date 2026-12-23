@@ -286,6 +286,9 @@ docker compose up --build
 
 Open `http://localhost:3000` for the dashboard and `http://localhost:8000/docs` for the API.
 
+The production workflow builds both deployable artifacts on `v*` tags or manual dispatch.
+It publishes the backend distribution and frontend bundle as GitHub Actions artifacts.
+
 ## Roadmap
 
 ### Completed foundation
