@@ -29,7 +29,7 @@ const demoReport = {
   ],
 };
 
-function formatNumber(value, suffix = "") {
+export function formatNumber(value, suffix = "") {
   const number = Number(value ?? 0);
   return `${Number.isInteger(number) ? number : number.toFixed(2)}${suffix}`;
 }
