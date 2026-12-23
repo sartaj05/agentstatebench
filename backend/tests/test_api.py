@@ -1,0 +1,72 @@
+"""Tests for the local FastAPI service."""
+
+from fastapi.testclient import TestClient
+
+from agentstatebench.api import create_app
+
+
+def test_health_reports_service_metadata() -> None:
+    client = TestClient(create_app("examples/local-benchmark.json"))
+
+    response = client.get("/api/health")
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "ok"
+    assert response.json()["service"] == "agentstatebench-api"
+
+
+def test_config_and_scenarios_expose_active_benchmark() -> None:
+    client = TestClient(create_app("examples/local-benchmark.json"))
+
+    config_response = client.get("/api/config")
+    scenarios_response = client.get("/api/scenarios")
+
+    assert config_response.status_code == 200
+    assert config_response.json()["project"] == "AgentStateBench local demo"
+    assert config_response.json()["scenario_count"] == 4
+    assert scenarios_response.json()["count"] == 4
+    assert scenarios_response.json()["scenarios"][0]["id"] == "memory-recall"
+
+
+def test_scenarios_support_category_filters() -> None:
+    client = TestClient(create_app("examples/local-benchmark.json"))
+
+    response = client.get("/api/scenarios", params={"category": "memory"})
+
+    assert response.status_code == 200
+    assert [item["id"] for item in response.json()["scenarios"]] == ["memory-recall"]
+
+
+def test_run_endpoint_returns_and_stores_report() -> None:
+    client = TestClient(create_app("examples/local-benchmark.json"))
+
+    response = client.post(
+        "/api/runs",
+        json={"scenario_ids": ["memory-recall"]},
+    )
+
+    assert response.status_code == 200
+    report = response.json()
+    assert report["status"] == "passed"
+    assert report["summary"] == {"total": 1, "passed": 1, "failed": 0}
+    run_id = report["run_id"]
+
+    latest = client.get("/api/runs/latest")
+    listed = client.get("/api/runs")
+    fetched = client.get(f"/api/runs/{run_id}")
+
+    assert latest.json()["run_id"] == run_id
+    assert listed.json()["runs"][0]["run_id"] == run_id
+    assert fetched.json()["run_id"] == run_id
+
+
+def test_run_endpoint_rejects_unknown_scenario() -> None:
+    client = TestClient(create_app("examples/local-benchmark.json"))
+
+    response = client.post(
+        "/api/runs",
+        json={"scenario_ids": ["does-not-exist"]},
+    )
+
+    assert response.status_code == 400
+    assert "Unknown scenario" in response.json()["detail"]

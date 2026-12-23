@@ -1,0 +1,252 @@
+"""FastAPI service for running and inspecting AgentStateBench benchmarks."""
+
+from __future__ import annotations
+
+import argparse
+import os
+from dataclasses import dataclass, field
+from pathlib import Path
+from threading import Lock
+from typing import Any
+
+from fastapi import FastAPI, HTTPException, Query
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel, Field
+
+from . import __version__
+from .adapters.factory import build_adapter
+from .config import load_config, select_scenarios
+from .runner import BenchmarkRunner
+
+_BACKEND_ROOT = Path(__file__).resolve().parents[2]
+_DEFAULT_CONFIG_PATH = _BACKEND_ROOT / "examples" / "local-benchmark.json"
+_DEFAULT_CORS_ORIGINS = (
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+)
+
+
+class RunRequest(BaseModel):
+    """Options accepted by the benchmark run endpoint."""
+
+    config_path: str | None = None
+    category: str | None = None
+    scenario_ids: list[str] = Field(default_factory=list)
+    tags: list[str] = Field(default_factory=list)
+    excluded_scenario_ids: list[str] = Field(default_factory=list)
+    excluded_tags: list[str] = Field(default_factory=list)
+    dry_run_migration: bool = False
+    repeat: int = Field(default=1, ge=1)
+    isolate_scenarios: bool = False
+    fail_fast: bool = False
+
+
+@dataclass
+class ApiState:
+    """In-memory state for one local API process."""
+
+    config_path: Path
+    reports: dict[str, dict[str, Any]] = field(default_factory=dict)
+    report_order: list[str] = field(default_factory=list)
+    lock: Lock = field(default_factory=Lock)
+
+    def remember(self, report: dict[str, Any]) -> None:
+        run_id = str(report["run_id"])
+        with self.lock:
+            self.reports[run_id] = report
+            self.report_order = [item for item in self.report_order if item != run_id]
+            self.report_order.append(run_id)
+
+    def latest(self) -> dict[str, Any] | None:
+        with self.lock:
+            if not self.report_order:
+                return None
+            return self.reports[self.report_order[-1]]
+
+    def list_reports(self, limit: int) -> list[dict[str, Any]]:
+        with self.lock:
+            reports = [self.reports[run_id] for run_id in reversed(self.report_order)]
+        return reports[:limit]
+
+
+def _config_path(value: str | None, state: ApiState) -> Path:
+    if value is None:
+        return state.config_path
+    requested = Path(value)
+    if requested.is_absolute():
+        return requested
+    return (_BACKEND_ROOT / requested).resolve()
+
+
+def _load_requested_config(value: str | None, state: ApiState):
+    path = _config_path(value, state)
+    try:
+        return path, load_config(path)
+    except (FileNotFoundError, ValueError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+def _scenario_data(scenario) -> dict[str, Any]:
+    return {
+        "id": scenario.id,
+        "category": scenario.category.value,
+        "description": scenario.description,
+        "tags": list(scenario.tags),
+    }
+
+
+def _run_summary(report: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "run_id": report["run_id"],
+        "project": report["project"],
+        "status": report["status"],
+        "started_at": report["started_at"],
+        "finished_at": report["finished_at"],
+        "duration_ms": report["duration_ms"],
+        "summary": report["summary"],
+        "pass_rate": report["pass_rate"],
+    }
+
+
+def _cors_origins() -> list[str]:
+    configured = os.getenv("AGENTSTATEBENCH_CORS_ORIGINS")
+    if configured:
+        return [origin.strip() for origin in configured.split(",") if origin.strip()]
+    return list(_DEFAULT_CORS_ORIGINS)
+
+
+def create_app(config_path: str | Path | None = None) -> FastAPI:
+    """Create an API application using the supplied default benchmark config."""
+
+    configured_path = config_path or os.getenv("AGENTSTATEBENCH_CONFIG")
+    state = ApiState(Path(configured_path) if configured_path else _DEFAULT_CONFIG_PATH)
+    app = FastAPI(
+        title="AgentStateBench API",
+        description="Local benchmark execution and report inspection API.",
+        version=__version__,
+    )
+    app.state.agentstatebench = state
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=_cors_origins(),
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
+    @app.get("/api/health")
+    def health() -> dict[str, Any]:
+        latest = state.latest()
+        return {
+            "status": "ok",
+            "service": "agentstatebench-api",
+            "version": __version__,
+            "config_path": str(state.config_path),
+            "latest_run_id": latest["run_id"] if latest else None,
+        }
+
+    @app.get("/api/config")
+    def config() -> dict[str, Any]:
+        path, benchmark_config = _load_requested_config(None, state)
+        return {
+            "path": str(path),
+            "project": benchmark_config.project,
+            "schema_version": benchmark_config.schema_version,
+            "migration_components": list(benchmark_config.migration_components),
+            "source_type": benchmark_config.source.get("type", "mock"),
+            "target_type": benchmark_config.target.get("type", "mock"),
+            "scenario_count": len(benchmark_config.scenarios),
+        }
+
+    @app.get("/api/scenarios")
+    def scenarios(
+        category: str | None = None,
+        tags: list[str] | None = Query(default=None),
+    ) -> dict[str, Any]:
+        _, benchmark_config = _load_requested_config(None, state)
+        try:
+            selected = select_scenarios(
+                benchmark_config.scenarios,
+                category=category,
+                tags=tuple(tags or ()),
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        return {
+            "project": benchmark_config.project,
+            "count": len(selected),
+            "scenarios": [_scenario_data(scenario) for scenario in selected],
+        }
+
+    @app.post("/api/runs")
+    def run_benchmark(request: RunRequest) -> dict[str, Any]:
+        path, benchmark_config = _load_requested_config(request.config_path, state)
+        try:
+            selected = select_scenarios(
+                benchmark_config.scenarios,
+                category=request.category,
+                scenario_ids=tuple(request.scenario_ids),
+                tags=tuple(request.tags),
+                exclude_scenario_ids=tuple(request.excluded_scenario_ids),
+                exclude_tags=tuple(request.excluded_tags),
+            )
+            source = build_adapter(benchmark_config.source, name="source")
+            target = build_adapter(benchmark_config.target, name="target")
+            report = BenchmarkRunner(
+                source,
+                target,
+                selected,
+                project=benchmark_config.project,
+                migration_components=benchmark_config.migration_components,
+                apply_migration=not request.dry_run_migration,
+                dry_run=request.dry_run_migration,
+                repeat=request.repeat,
+                isolate_scenarios=request.isolate_scenarios,
+                fail_fast=request.fail_fast,
+            ).run()
+        except (ValueError, OSError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        report_data = report.to_dict()
+        report_data["config_path"] = str(path)
+        state.remember(report_data)
+        return report_data
+
+    @app.get("/api/runs")
+    def list_runs(limit: int = Query(default=10, ge=1, le=100)) -> dict[str, Any]:
+        reports = state.list_reports(limit)
+        return {"count": len(reports), "runs": [_run_summary(report) for report in reports]}
+
+    @app.get("/api/runs/latest")
+    def latest_run() -> dict[str, Any]:
+        report = state.latest()
+        if report is None:
+            raise HTTPException(status_code=404, detail="No benchmark runs are available")
+        return report
+
+    @app.get("/api/runs/{run_id}")
+    def get_run(run_id: str) -> dict[str, Any]:
+        with state.lock:
+            report = state.reports.get(run_id)
+        if report is None:
+            raise HTTPException(status_code=404, detail=f"Unknown run id: {run_id}")
+        return report
+
+    return app
+
+
+app = create_app()
+
+
+def main() -> None:
+    """Run the local API server through the ``agentstatebench-api`` command."""
+
+    parser = argparse.ArgumentParser(description="Run the AgentStateBench FastAPI server")
+    parser.add_argument("--host", default="127.0.0.1")
+    parser.add_argument("--port", type=int, default=8000)
+    parser.add_argument("--config", help="default benchmark config path")
+    args = parser.parse_args()
+
+    import uvicorn
+
+    server_app = create_app(args.config) if args.config else app
+    uvicorn.run(server_app, host=args.host, port=args.port)
