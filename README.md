@@ -171,6 +171,10 @@ The formal schema for individual scenarios is available at
 [`schemas/scenario.schema.json`](schemas/scenario.schema.json). The shipped benchmark
 examples are validated against it in CI.
 
+Saved benchmark reports are validated against the formal
+[`schemas/report.schema.json`](schemas/report.schema.json) schema before semantic
+strictness checks run.
+
 ## Development
 
 Run tests and linting:

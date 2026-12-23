@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
+import json
+from importlib.resources import files
 from typing import Any, Mapping
+
+from jsonschema import Draft202012Validator
 
 _REQUIRED_ROOT_FIELDS = (
     "run_id",
@@ -17,12 +21,30 @@ _REQUIRED_ROOT_FIELDS = (
 )
 
 
+def _schema_errors(report: Mapping[str, Any]) -> tuple[str, ...]:
+    schema_text = files("agentstatebench.schemas").joinpath("report.schema.json").read_text(
+        encoding="utf-8"
+    )
+    schema = json.loads(schema_text)
+    validator = Draft202012Validator(schema)
+    errors = []
+    for error in sorted(
+        validator.iter_errors(report),
+        key=lambda item: tuple(str(part) for part in item.absolute_path),
+    ):
+        location = ".".join(str(part) for part in error.absolute_path) or "$"
+        errors.append(f"schema {location}: {error.message}")
+    return tuple(errors)
+
+
 def validate_report(report: Any, *, strict: bool = False) -> tuple[str, ...]:
     """Return human-readable validation errors for a serialized report."""
 
     errors: list[str] = []
     if not isinstance(report, Mapping):
         return ("report must be a JSON object",)
+
+    errors.extend(_schema_errors(report))
 
     for field in _REQUIRED_ROOT_FIELDS:
         if field not in report:

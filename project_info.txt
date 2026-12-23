@@ -534,6 +534,10 @@ The formal schema for individual scenarios is available at
 [`schemas/scenario.schema.json`](schemas/scenario.schema.json). The shipped benchmark
 examples are validated against it in CI.
 
+Saved benchmark reports are validated against the formal
+[`schemas/report.schema.json`](schemas/report.schema.json) schema before semantic
+strictness checks run.
+
 Publishing a GitHub Release starts `.github/workflows/release.yml`, which reruns lint and
 tests, builds the source distribution and wheel, checks the package metadata, and publishes
 the artifacts through PyPI trusted publishing.

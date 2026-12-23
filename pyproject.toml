@@ -17,12 +17,11 @@ classifiers = [
     "Programming Language :: Python :: 3.11",
     "Topic :: Software Development :: Testing",
 ]
-dependencies = []
+dependencies = ["jsonschema>=4.22"]
 
 [project.optional-dependencies]
 dev = [
     "build>=1.2",
-    "jsonschema>=4.22",
     "pytest>=8.0",
     "ruff>=0.6",
     "twine>=5.0",
@@ -33,6 +32,9 @@ agentstatebench = "agentstatebench.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+agentstatebench = ["schemas/*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
