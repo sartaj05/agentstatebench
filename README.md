@@ -135,7 +135,9 @@ For automation, `agentstatebench test` also supports `--quiet`, `--format json` 
 comparison with `--baseline latest --baseline-history reports/history`.
 
 Saved reports include a unique run ID, pass rate, elapsed duration, latency percentiles,
-retry metrics, and structured issue codes. Use `--output -` to stream a JSON report to stdout.
+retry metrics, and structured issue codes. Memory keys resembling passwords, tokens,
+API keys, credentials, or payment data are redacted automatically; add `--redact-memory
+KEY` for additional keys. Use `--output -` to stream a JSON report to stdout.
 
 Use repeated `--category-threshold CATEGORY=RATE` options to require a minimum pass rate
 for individual categories. The same thresholds work with `test`, `quality`, and
@@ -246,7 +248,7 @@ the artifacts through PyPI trusted publishing.
 - [x] Python package, configuration validation, CLI, local MockAgent, runner, and reports.
 - [x] Selective memory migration and permission/tool comparison policies.
 - [x] Exact, contains, regex, semantic JSON, retry, isolation, and performance checks.
-- [x] Baselines, history, quality gates, state fingerprints, redaction, and report validation.
+- [x] Baselines, history, quality gates, state fingerprints, safe default redaction, and report validation.
 - [x] JSON, JSONL, CSV, HTML, Markdown, JUnit, and terminal reporting.
 
 ### Next implementation milestones

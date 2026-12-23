@@ -11,6 +11,8 @@ from enum import StrEnum
 from typing import Any
 from uuid import uuid4
 
+from .redaction import redact_memories, redact_text
+
 
 class TestCategory(StrEnum):
     """Categories of stateful-agent compatibility checks."""
@@ -41,11 +43,7 @@ class StateSnapshot:
     tools: tuple[str, ...] = ()
 
     def _content_dict(self, *, redact_memory_keys: Iterable[str] = ()) -> dict[str, Any]:
-        redact_keys = set(redact_memory_keys)
-        memories = {
-            key: "[REDACTED]" if key in redact_keys else value
-            for key, value in sorted(self.memories.items())
-        }
+        memories = redact_memories(self.memories, redact_memory_keys)
         return {
             "memories": memories,
             "permissions": list(self.permissions),
@@ -206,13 +204,19 @@ class AgentObservation:
     attempts: int = 1
 
     def to_dict(self, *, redact_memory_keys: Iterable[str] = ()) -> dict[str, Any]:
+        output = redact_text(self.output, self.state.memories, redact_memory_keys)
+        error = (
+            redact_text(self.error, self.state.memories, redact_memory_keys)
+            if self.error is not None
+            else None
+        )
         return {
-            "output": self.output,
+            "output": output,
             "state": self.state.to_dict(redact_memory_keys=redact_memory_keys),
             "tool_calls": list(self.tool_calls),
             "latency_ms": round(self.latency_ms, 3),
             "token_count": self.token_count,
-            "error": self.error,
+            "error": error,
             "attempts": self.attempts,
         }
 
@@ -233,15 +237,23 @@ class ScenarioComparison:
     iteration: int = 1
 
     def to_dict(self, *, redact_memory_keys: Iterable[str] = ()) -> dict[str, Any]:
+        memories = dict(self.source.state.memories)
+        memories.update(self.target.state.memories)
         return {
             "scenario_id": self.scenario_id,
             "description": self.description,
             "iteration": self.iteration,
             "category": self.category.value,
             "passed": self.passed,
-            "differences": list(self.differences),
+            "differences": [
+                redact_text(difference, memories, redact_memory_keys)
+                for difference in self.differences
+            ],
             "tags": list(self.tags),
-            "issues": [issue.to_dict() for issue in self.issues],
+            "issues": [
+                issue.to_dict(redact_memories=memories, redact_memory_keys=redact_memory_keys)
+                for issue in self.issues
+            ],
             "source": self.source.to_dict(redact_memory_keys=redact_memory_keys),
             "target": self.target.to_dict(redact_memory_keys=redact_memory_keys),
         }
@@ -255,10 +267,18 @@ class ComparisonIssue:
     message: str
     severity: IssueSeverity = IssueSeverity.ERROR
 
-    def to_dict(self) -> dict[str, str]:
+    def to_dict(
+        self,
+        *,
+        redact_memories: dict[str, str] | None = None,
+        redact_memory_keys: Iterable[str] = (),
+    ) -> dict[str, str]:
+        message = self.message
+        if redact_memories is not None:
+            message = redact_text(message, redact_memories, redact_memory_keys)
         return {
             "code": self.code,
-            "message": self.message,
+            "message": message,
             "severity": self.severity.value,
         }
 

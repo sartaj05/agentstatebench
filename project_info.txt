@@ -177,7 +177,7 @@ planned until an adapter and integration tests are added.
 | CI integration | Run tests, quality gates, and report artifacts in GitHub Actions | Implemented |
 | Local execution | Run deterministic tests without paid cloud services | Implemented |
 | Baselines and history | Compare regressions, archive runs, summarize trends, and enforce category thresholds | Implemented |
-| State export and redaction | Export selected state and redact sensitive memory values | Implemented |
+| State export and redaction | Export selected state with safe secret-key defaults and explicit memory redaction | Implemented |
 
 ---
 
@@ -427,7 +427,9 @@ The API is illustrative and may change during early development.
 Benchmark runs produce structured evidence for developers, pull requests, dashboards,
 and CI systems. Supported renderers are terminal text, JSON, JSON Lines, CSV, HTML,
 Markdown, and JUnit XML. Reports include run IDs, pass rates, latency metrics, issue
-codes, migration summaries, and optional redaction.
+codes, migration summaries, and safe-by-default redaction. Memory values whose keys look
+like passwords, tokens, API keys, credentials, or payment data are replaced with
+`[REDACTED]`; `--redact-memory` adds project-specific keys.
 
 Example:
 
