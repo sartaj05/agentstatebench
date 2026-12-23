@@ -19,7 +19,7 @@ from .reporting.baseline import compare_baseline
 from .reporting.console import render_text
 from .reporting.csv import render_csv
 from .reporting.filtering import filter_report
-from .reporting.history import list_history, load_history, save_history
+from .reporting.history import list_history, load_history, save_history, summarize_trends
 from .reporting.html import render_html
 from .reporting.json import read_json_report, write_json_report
 from .reporting.jsonl import records_from_dict
@@ -271,6 +271,11 @@ def _parser() -> argparse.ArgumentParser:
     history_parser.add_argument("--status", choices=("passed", "failed"))
     history_parser.add_argument("--project", help="only include this project name")
     history_parser.add_argument("--run-id", help="only include this benchmark run ID")
+    history_parser.add_argument(
+        "--trends",
+        action="store_true",
+        help="include pass-rate and p95 latency trend summaries",
+    )
 
     doctor_parser = subparsers.add_parser("doctor", help="validate configured adapters")
     doctor_parser.add_argument("path", nargs="?", default="agentstatebench.json")
@@ -825,6 +830,8 @@ def _import_state(args: argparse.Namespace) -> int:
 def _history(args: argparse.Namespace) -> int:
     if args.limit < 1:
         raise ValueError("history --limit must be at least 1")
+    if args.trends and args.format == "csv":
+        raise ValueError("history --trends supports text, json, or markdown output")
     paths = []
     for path in list_history(args.path):
         report = load_history(path)
@@ -839,7 +846,10 @@ def _history(args: argparse.Namespace) -> int:
             break
     if not paths:
         if args.format == "json":
-            print("[]")
+            if args.trends:
+                print(json.dumps({"entries": [], "trends": summarize_trends(())}, indent=2))
+            else:
+                print("[]")
         elif args.format == "csv":
             writer = csv.writer(sys.stdout)
             writer.writerow(
@@ -871,8 +881,10 @@ def _history(args: argparse.Namespace) -> int:
                 "summary": report.get("summary", {}),
             }
         )
+    trends = summarize_trends(load_history(path) for path in reversed(paths))
     if args.format == "json":
-        print(json.dumps(entries, indent=2))
+        payload = {"entries": entries, "trends": trends} if args.trends else entries
+        print(json.dumps(payload, indent=2))
         return 0
     if args.format == "csv":
         writer = csv.writer(sys.stdout)
@@ -914,6 +926,24 @@ def _history(args: argparse.Namespace) -> int:
                 f"| {entry['file']} | {entry['run_id']} | {project} | "
                 f"{str(entry['status']).upper()} | {entry['pass_rate']:.3f} |"
             )
+        if args.trends:
+            pass_trend = trends["pass_rate"]
+            source_trend = trends["latency_ms"]["source_p95"]
+            target_trend = trends["latency_ms"]["target_p95"]
+            print("\n## Trends\n")
+            print(f"- Runs: {trends['runs']}")
+            print(
+                f"- Pass rate: {pass_trend['first']:.3f} -> {pass_trend['latest']:.3f} "
+                f"(change {pass_trend['change']:+.3f})"
+            )
+            print(
+                f"- Source p95 latency: {source_trend['first']:.2f}ms -> "
+                f"{source_trend['latest']:.2f}ms (change {source_trend['change']:+.2f}ms)"
+            )
+            print(
+                f"- Target p95 latency: {target_trend['first']:.2f}ms -> "
+                f"{target_trend['latest']:.2f}ms (change {target_trend['change']:+.2f}ms)"
+            )
         return 0
     for path, entry in zip(paths, entries):
         report = entry
@@ -922,6 +952,23 @@ def _history(args: argparse.Namespace) -> int:
             f"{path.name}: {str(report.get('status', 'unknown')).upper()} "
             f"{summary.get('passed', 0)}/{summary.get('total', 0)} "
             f"{report.get('project', 'Unknown')}"
+        )
+    if args.trends:
+        pass_trend = trends["pass_rate"]
+        source_trend = trends["latency_ms"]["source_p95"]
+        target_trend = trends["latency_ms"]["target_p95"]
+        print(f"\nTrends across {trends['runs']} runs (oldest -> newest):")
+        print(
+            f"  Pass rate: {pass_trend['first']:.3f} -> {pass_trend['latest']:.3f} "
+            f"(change {pass_trend['change']:+.3f})"
+        )
+        print(
+            f"  Source p95 latency: {source_trend['first']:.2f}ms -> "
+            f"{source_trend['latest']:.2f}ms (change {source_trend['change']:+.2f}ms)"
+        )
+        print(
+            f"  Target p95 latency: {target_trend['first']:.2f}ms -> "
+            f"{target_trend['latest']:.2f}ms (change {target_trend['change']:+.2f}ms)"
         )
     return 0
 

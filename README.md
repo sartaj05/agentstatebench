@@ -131,6 +131,16 @@ The same commands work without installing the console script:
 python -m agentstatebench test
 ```
 
+Review archived runs and their movement over time:
+
+```powershell
+agentstatebench history reports/history --trends
+agentstatebench history reports/history --trends --format json
+```
+
+Trend output summarizes the oldest-to-newest pass-rate change and source/target p95
+latency change across the selected history entries.
+
 ## Configuration
 
 The starter configuration is written to `agentstatebench.json`. A minimal source/target setup looks like this:
