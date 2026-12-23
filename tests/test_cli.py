@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 
 from agentstatebench.cli import main
 
@@ -15,6 +16,33 @@ def test_cli_runs_demo_and_writes_report(tmp_path, capsys) -> None:
     report = json.loads(report_path.read_text(encoding="utf-8"))
     assert report["status"] == "passed"
     assert "Status: PASSED" in capsys.readouterr().out
+
+
+def test_cli_demo_runs_strict_gate_and_renders_html(tmp_path, capsys) -> None:
+    config_path = Path(__file__).parents[1] / "examples" / "local-benchmark.json"
+    report_path = tmp_path / "demo.json"
+    html_path = tmp_path / "demo.html"
+
+    assert (
+        main(
+            [
+                "demo",
+                str(config_path),
+                "--output",
+                str(report_path),
+                "--html-output",
+                str(html_path),
+            ]
+        )
+        == 0
+    )
+
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+    assert report["status"] == "passed"
+    assert html_path.read_text(encoding="utf-8").startswith("<!doctype html>")
+    output = capsys.readouterr().out
+    assert "Valid report:" in output
+    assert "Demo complete." in output
 
 
 def test_cli_can_run_one_category(tmp_path) -> None:

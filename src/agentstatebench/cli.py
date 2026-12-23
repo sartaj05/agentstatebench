@@ -276,6 +276,17 @@ def _parser() -> argparse.ArgumentParser:
     doctor_parser.add_argument("path", nargs="?", default="agentstatebench.json")
     doctor_parser.add_argument("--format", choices=("text", "json", "csv"), default="text")
 
+    demo_parser = subparsers.add_parser(
+        "demo", help="run the local benchmark demo and render an HTML report"
+    )
+    demo_parser.add_argument("path", nargs="?", default="examples/local-benchmark.json")
+    demo_parser.add_argument("--output", default="reports/demo.json")
+    demo_parser.add_argument("--html-output", default="reports/demo.html")
+    demo_parser.add_argument(
+        "--history",
+        help="also archive the demo report in this directory",
+    )
+
     return parser
 
 
@@ -475,6 +486,44 @@ def _test(args: argparse.Namespace) -> int:
     if args.fail_on_regression and not regression_passed:
         return 1
     return 0 if report.passed and gate_passed else 1
+
+
+def _demo(args: argparse.Namespace) -> int:
+    test_args = [
+        "test",
+        args.path,
+        "--output",
+        args.output,
+        "--min-pass-rate",
+        "1",
+        "--max-failures",
+        "0",
+    ]
+    if args.history:
+        test_args.extend(("--history", args.history))
+    status = main(test_args)
+    if status != 0:
+        return status
+
+    status = main(["validate-report", args.output, "--strict"])
+    if status != 0:
+        return status
+
+    status = main(
+        [
+            "report",
+            args.output,
+            "--format",
+            "html",
+            "--output",
+            args.html_output,
+        ]
+    )
+    if status != 0:
+        return status
+
+    print(f"\nDemo complete.\nJSON report: {args.output}\nHTML report: {args.html_output}")
+    return 0
 
 
 def _report(args: argparse.Namespace) -> int:
@@ -944,6 +993,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "config": _config,
         "list": _list,
         "test": _test,
+        "demo": _demo,
         "report": _report,
         "validate-report": _validate_report,
         "compare": _compare,

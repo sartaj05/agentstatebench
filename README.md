@@ -82,6 +82,15 @@ agentstatebench config
 agentstatebench --version
 ```
 
+Run the credential-free local demo in one command:
+
+```powershell
+agentstatebench demo
+```
+
+The demo runs the local example, applies a strict quality gate, validates the saved
+report, and writes an HTML report to `reports/demo.html`.
+
 Run the benchmark and write a JSON report:
 
 ```powershell
