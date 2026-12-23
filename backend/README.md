@@ -27,6 +27,7 @@ The service listens on `http://127.0.0.1:8000` by default. Useful endpoints:
 - `GET /api/health` - service and version status
 - `GET /api/config` - active benchmark configuration summary
 - `GET /api/adapters/health` - validate source and target adapter health
+- `GET/PUT /api/scenario-config` - inspect or edit scenario descriptions and tags
 - `GET/PUT /api/workspace` - read or update the local workspace label
 - `GET /api/scenarios` - configured scenarios
 - `POST /api/runs` - run a benchmark and return its JSON report

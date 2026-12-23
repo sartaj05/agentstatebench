@@ -86,6 +86,9 @@ function App() {
   const [categoryThresholds, setCategoryThresholds] = useState({});
   const [qualityGate, setQualityGate] = useState(null);
   const [adapterHealth, setAdapterHealth] = useState(null);
+  const [scenarioConfig, setScenarioConfig] = useState([]);
+  const [editingScenario, setEditingScenario] = useState("");
+  const [scenarioDraft, setScenarioDraft] = useState({ description: "", tags: "" });
   const [workspace, setWorkspace] = useState({ name: "AgentStateBench local" });
   const [workspaceDraft, setWorkspaceDraft] = useState("");
   const [theme, setTheme] = useState(() => localStorage.getItem("agentstatebench-theme") || "dark");
@@ -186,6 +189,31 @@ function App() {
     }
   }
 
+  async function loadScenarioConfig() {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/scenario-config`);
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.detail || "Scenario configuration request failed");
+      setScenarioConfig(payload.scenarios || []);
+      setEditingScenario((current) => current || payload.scenarios?.[0]?.id || "");
+    } catch {
+      setScenarioConfig([]);
+    }
+  }
+
+  async function saveScenarioConfig() {
+    if (!editingScenario) return;
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/scenario-config/${editingScenario}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ description: scenarioDraft.description, tags: scenarioDraft.tags.split(",").map((tag) => tag.trim()).filter(Boolean) }) });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.detail || "Scenario configuration update failed");
+      setScenarioConfig((current) => current.map((scenario) => scenario.id === payload.id ? payload : scenario));
+      setError("");
+    } catch (configError) {
+      setError(`Could not save scenario configuration: ${configError.message}`);
+    }
+  }
+
   async function compareRuns() {
     if (!compareRunIds.left || !compareRunIds.right || compareRunIds.left === compareRunIds.right) {
       setError("Select two different benchmark runs to compare.");
@@ -234,6 +262,7 @@ function App() {
     loadHistory(true);
     loadAdapterHealth(true);
     loadWorkspace();
+    loadScenarioConfig();
   }, []);
 
   useEffect(() => {
@@ -246,6 +275,13 @@ function App() {
     ));
     setQualityGate(null);
   }, [rawReport.categories]);
+
+  useEffect(() => {
+    const selectedConfig = scenarioConfig.find((scenario) => scenario.id === editingScenario);
+    if (selectedConfig) {
+      setScenarioDraft({ description: selectedConfig.description || "", tags: (selectedConfig.tags || []).join(", ") });
+    }
+  }, [editingScenario, scenarioConfig]);
 
   const cards = useMemo(
     () => [
@@ -370,7 +406,7 @@ function App() {
         <div className="workspace-control"><span className="eyebrow">Workspace</span><div><input value={workspaceDraft} onChange={(event) => setWorkspaceDraft(event.target.value)} aria-label="Workspace name" /><button className="button secondary compact" onClick={saveWorkspace}>Save</button></div><small>{workspace.project || "Local benchmark project"}</small></div>
         <button className="mobile-nav-toggle" onClick={() => setMobileNavOpen((current) => !current)} aria-expanded={mobileNavOpen}>Menu {mobileNavOpen ? "×" : "☰"}</button>
         <nav>
-          {[["Overview", "overview"], ["Scenarios", "scenarios"], ["Security", "security-overview"], ["Performance", "performance-overview"], ["Compare", "compare"], ["Quality gates", "quality-gates"], ["Adapters", "adapter-health"], ["History", "history"]].map(([label, target], index) => <a className={`nav-link ${index === 0 ? "active" : ""}`} href={`#${target}`} onClick={() => setMobileNavOpen(false)} key={target}>{label}</a>)}
+          {[["Overview", "overview"], ["Scenarios", "scenarios"], ["Security", "security-overview"], ["Performance", "performance-overview"], ["Compare", "compare"], ["Quality gates", "quality-gates"], ["Scenario config", "scenario-config"], ["Adapters", "adapter-health"], ["History", "history"]].map(([label, target], index) => <a className={`nav-link ${index === 0 ? "active" : ""}`} href={`#${target}`} onClick={() => setMobileNavOpen(false)} key={target}>{label}</a>)}
         </nav>
         <div className="sidebar-note">
           <span className="pulse-dot" />
@@ -476,6 +512,12 @@ function App() {
           <div className="quality-controls"><label>Minimum pass rate (%)<input type="number" min="0" max="100" value={qualityConfig.minPassRate} onChange={(event) => setQualityConfig((current) => ({ ...current, minPassRate: event.target.value }))} /></label><label>Maximum failures<input type="number" min="0" value={qualityConfig.maxFailures} onChange={(event) => setQualityConfig((current) => ({ ...current, maxFailures: event.target.value }))} /></label><label className="checkbox-label"><input type="checkbox" checked={qualityConfig.failOnWarning} onChange={(event) => setQualityConfig((current) => ({ ...current, failOnWarning: event.target.checked }))} /> Fail on warnings</label></div>
           <div className="category-gates">{Object.entries(rawReport.categories || {}).map(([category, values]) => { const rate = values.total ? Math.round((values.passed / values.total) * 100) : 0; return <label key={category}><span>{category}</span><small>Current {rate}%</small><input type="number" min="0" max="100" value={categoryThresholds[category] ?? "100"} onChange={(event) => setCategoryThresholds((current) => ({ ...current, [category]: event.target.value }))} /></label>; })}</div>
           {qualityGate && <div className={`gate-result ${qualityGate.passed ? "passed" : "failed"}`}><strong>{qualityGate.passed ? "Quality gate passed" : "Quality gate failed"}</strong>{qualityGate.reasons?.length ? <ul>{qualityGate.reasons.map((reason) => <li key={reason}>{reason}</li>)}</ul> : <span>All configured thresholds are satisfied.</span>}</div>}
+        </section>
+
+        <section id="scenario-config" className="panel scenario-config-panel">
+          <div className="panel-heading"><div><p className="eyebrow">Scenario authoring</p><h3>Scenario configuration</h3></div><button className="button primary compact" onClick={saveScenarioConfig} disabled={!editingScenario}>Save</button></div>
+          <div className="scenario-config-controls"><label>Scenario<select value={editingScenario} onChange={(event) => { const value = event.target.value; const selectedConfig = scenarioConfig.find((scenario) => scenario.id === value); setEditingScenario(value); setScenarioDraft({ description: selectedConfig?.description || "", tags: (selectedConfig?.tags || []).join(", ") }); }}><option value="">Select scenario</option>{scenarioConfig.map((scenario) => <option key={scenario.id} value={scenario.id}>{scenario.id}</option>)}</select></label><label>Description<input value={scenarioDraft.description} onChange={(event) => setScenarioDraft((current) => ({ ...current, description: event.target.value }))} placeholder="What this scenario verifies" /></label><label>Tags<input value={scenarioDraft.tags} onChange={(event) => setScenarioDraft((current) => ({ ...current, tags: event.target.value }))} placeholder="smoke, memory" /></label></div>
+          <p className="subtle">Changes apply to this API session and are used by future runs.</p>
         </section>
 
         <section id="adapter-health" className="panel adapter-panel">

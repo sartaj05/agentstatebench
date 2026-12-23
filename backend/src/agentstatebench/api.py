@@ -6,7 +6,7 @@ import argparse
 import json
 import os
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from threading import Lock, Thread
 from typing import Any
@@ -63,6 +63,13 @@ class WorkspaceRequest(BaseModel):
     name: str = Field(min_length=1, max_length=100)
 
 
+class ScenarioConfigRequest(BaseModel):
+    """Editable presentation metadata for one scenario."""
+
+    description: str | None = None
+    tags: list[str] = Field(default_factory=list)
+
+
 @dataclass
 class RunJob:
     """State for one background benchmark run."""
@@ -96,6 +103,7 @@ class ApiState:
     jobs: dict[str, RunJob] = field(default_factory=dict)
     workspace_name: str = ""
     history_dir: Path | None = None
+    scenario_overrides: dict[str, dict[str, Any]] = field(default_factory=dict)
     lock: Lock = field(default_factory=Lock)
 
     def remember(self, report: dict[str, Any]) -> None:
@@ -179,6 +187,19 @@ def _scenario_data(scenario) -> dict[str, Any]:
     }
 
 
+def _effective_scenarios(benchmark_config, state: ApiState):
+    return tuple(
+        replace(
+            scenario,
+            description=state.scenario_overrides.get(scenario.id, {}).get(
+                "description", scenario.description
+            ),
+            tags=tuple(state.scenario_overrides.get(scenario.id, {}).get("tags", scenario.tags)),
+        )
+        for scenario in benchmark_config.scenarios
+    )
+
+
 def _run_summary(report: dict[str, Any]) -> dict[str, Any]:
     return {
         "run_id": report["run_id"],
@@ -196,9 +217,10 @@ def _run_summary(report: dict[str, Any]) -> dict[str, Any]:
 
 def _prepare_run(request: RunRequest, state: ApiState):
     path, benchmark_config = _load_requested_config(request.config_path, state)
+    configured_scenarios = _effective_scenarios(benchmark_config, state)
     try:
         selected = select_scenarios(
-            benchmark_config.scenarios,
+            configured_scenarios,
             category=request.category,
             scenario_ids=tuple(request.scenario_ids),
             tags=tuple(request.tags),
@@ -342,15 +364,39 @@ def create_app(
             "adapters": adapters,
         }
 
+    @app.get("/api/scenario-config")
+    def scenario_config() -> dict[str, Any]:
+        _, benchmark_config = _load_requested_config(None, state)
+        scenarios = _effective_scenarios(benchmark_config, state)
+        return {"scenarios": [_scenario_data(scenario) for scenario in scenarios]}
+
+    @app.put("/api/scenario-config/{scenario_id}")
+    def update_scenario_config(
+        scenario_id: str,
+        request: ScenarioConfigRequest,
+    ) -> dict[str, Any]:
+        _, benchmark_config = _load_requested_config(None, state)
+        if scenario_id not in {scenario.id for scenario in benchmark_config.scenarios}:
+            raise HTTPException(status_code=404, detail=f"Unknown scenario id: {scenario_id}")
+        state.scenario_overrides[scenario_id] = {
+            "description": request.description.strip() if request.description else None,
+            "tags": sorted({tag.strip() for tag in request.tags if tag.strip()}),
+        }
+        scenario = next(
+            item for item in _effective_scenarios(benchmark_config, state) if item.id == scenario_id
+        )
+        return _scenario_data(scenario)
+
     @app.get("/api/scenarios")
     def scenarios(
         category: str | None = None,
         tags: list[str] | None = Query(default=None),
     ) -> dict[str, Any]:
         _, benchmark_config = _load_requested_config(None, state)
+        configured_scenarios = _effective_scenarios(benchmark_config, state)
         try:
             selected = select_scenarios(
-                benchmark_config.scenarios,
+                configured_scenarios,
                 category=category,
                 tags=tuple(tags or ()),
             )

@@ -66,6 +66,22 @@ def test_history_can_archive_reports_and_reload_them(tmp_path) -> None:
     assert payload["entries"][0]["run_id"] == report["run_id"]
 
 
+def test_scenario_config_metadata_can_be_updated() -> None:
+    client = TestClient(create_app("examples/local-benchmark.json"))
+
+    response = client.put(
+        "/api/scenario-config/memory-recall",
+        json={"description": "Verify migrated favorite color", "tags": ["memory", "smoke"]},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["description"] == "Verify migrated favorite color"
+    assert response.json()["tags"] == ["memory", "smoke"]
+    assert client.get("/api/scenario-config").json()["scenarios"][0]["description"] == (
+        "Verify migrated favorite color"
+    )
+
+
 def test_scenarios_support_category_filters() -> None:
     client = TestClient(create_app("examples/local-benchmark.json"))
 
