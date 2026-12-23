@@ -1,5 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "";
+
 const demoReport = {
   project: "AgentStateBench local demo",
   run_id: "demo-preview",
@@ -36,6 +38,7 @@ function App() {
   const [selectedId, setSelectedId] = useState(demoReport.comparisons[0].scenario_id);
   const [fileName, setFileName] = useState("Demo preview");
   const [error, setError] = useState("");
+  const [isRunning, setIsRunning] = useState(false);
   const fileInput = useRef(null);
   const selected = report.comparisons?.find((item) => item.scenario_id === selectedId);
   const issueCount = report.issues?.total ?? 0;
@@ -74,6 +77,32 @@ function App() {
     reader.readAsText(file);
   }
 
+  async function runBenchmark() {
+    setIsRunning(true);
+    setError("");
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/runs`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(payload.detail || `Benchmark request failed (${response.status})`);
+      }
+      if (!payload.summary || !Array.isArray(payload.comparisons)) {
+        throw new Error("The API returned an invalid AgentStateBench report.");
+      }
+      setReport(payload);
+      setSelectedId(payload.comparisons[0]?.scenario_id ?? "");
+      setFileName("Latest API run");
+    } catch (runError) {
+      setError(`Could not run benchmark: ${runError.message}`);
+    } finally {
+      setIsRunning(false);
+    }
+  }
+
   return (
     <div className="app-shell">
       <aside className="sidebar">
@@ -102,7 +131,10 @@ function App() {
             <p className="subtle">Run ID: <code>{report.run_id || "unknown"}</code></p>
           </div>
           <div className="topbar-actions">
-            <span className={`status-badge ${status}`}><span className="status-dot" />{status}</span>
+            <button className="button secondary" disabled={isRunning} onClick={runBenchmark}>
+              {isRunning ? "Running..." : "Run benchmark"}
+            </button>
+            <span className={`status-badge ${isRunning ? "running" : status}`}><span className="status-dot" />{isRunning ? "running" : status}</span>
             <button className="button primary" onClick={() => fileInput.current?.click()}>
               Load report JSON
             </button>

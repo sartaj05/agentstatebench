@@ -29,6 +29,10 @@ code { color: #9fc4f4; font-size: 11px; }
 .button { border: 0; border-radius: 9px; cursor: pointer; font-size: 12px; font-weight: 700; padding: 11px 15px; }
 .button.primary { background: #63e6be; color: #081522; }
 .button.primary:hover { background: #8cf3d0; }
+.button.secondary { background: #17304b; border: 1px solid #2d5a7d; color: #a9d2fa; }
+.button.secondary:hover { background: #214565; }
+.button:disabled { cursor: wait; opacity: .65; }
+.status-badge.running { background: #17304b; border-color: #2d5a7d; color: #a9d2fa; }
 .loaded-file { color: #6782a4; font-size: 11px; margin: 20px 0 12px; }
 .loaded-file strong { color: #9bb9dc; }
 .alert { background: #4a2430; border: 1px solid #aa546a; border-radius: 9px; color: #ffb0bc; font-size: 12px; padding: 11px 14px; }
