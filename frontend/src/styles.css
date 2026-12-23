@@ -17,7 +17,7 @@ nav { display: grid; gap: 7px; margin-top: 14px; }
 .sidebar-note { display: flex; gap: 9px; align-items: flex-start; border: 1px solid #1d3851; border-radius: 12px; margin-top: auto; padding: 12px; color: #b5c8e2; font-size: 11px; }
 .sidebar-note small { color: #6f88a8; display: block; margin-top: 4px; }
 .pulse-dot, .status-dot { background: #63e6be; border-radius: 50%; display: inline-block; height: 7px; margin-top: 4px; width: 7px; box-shadow: 0 0 0 4px #63e6be1c; }
-.main-content { max-width: 1320px; padding: 34px 42px 24px; width: 100%; }
+.main-content { flex: 1; min-width: 0; padding: 34px 42px 24px; width: 100%; }
 .topbar { align-items: flex-start; display: flex; justify-content: space-between; gap: 20px; }
 .topbar h2 { font-size: clamp(22px, 3vw, 32px); letter-spacing: -.04em; }
 .subtle { color: #7890ae; font-size: 12px; margin: 7px 0 0; }
