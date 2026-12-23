@@ -88,6 +88,23 @@ Example configuration:
 For a local compatible server, omit `api_key` and set `base_url` to the local endpoint.
 The tests inject a fake transport, so CI never calls a real model provider.
 
+## SQLite-backed agent example
+
+[`examples/sqlite_agent.py`](../examples/sqlite_agent.py) is a deterministic adapter that
+uses the built-in `SqliteMemoryStore` for persistent memory. It demonstrates that the
+same adapter contract can sit on top of a local database, and that memory can survive a
+close-and-reopen cycle.
+
+Run it with:
+
+```bash
+python examples/sqlite_agent.py
+```
+
+The example uses temporary database files, migrates memory from a source adapter to a
+target adapter, and prints a passed `sqlite-memory-recall` report. In an application,
+provide a stable `memory_path` and `memory_namespace` to persist the agent's memory.
+
 ## Reusable contract test
 
 The package exposes `assert_adapter_contract` for integration projects that want to run

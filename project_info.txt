@@ -17,10 +17,10 @@ comparison rules, configuration validation, CLI commands, multiple report format
 baseline and history workflows, quality gates, state fingerprints, retries, scenario
 isolation, and report validation.
 
-The built-in OpenAI-compatible adapter is available for compatible chat-completions
-endpoints. Other provider and framework integrations are not implemented yet. They
-should be added behind the adapter contract and covered by integration tests before the
-project is described as production-launch-ready.
+The built-in OpenAI-compatible adapter and a SQLite-backed agent example are available.
+Other provider and framework integrations are not implemented yet. They should be added
+behind the adapter contract and covered by integration tests before the project is
+described as production-launch-ready.
 
 AI agents are becoming increasingly stateful. They remember previous interactions, use external tools, access databases, and maintain context over time.
 
@@ -297,7 +297,7 @@ Potential integrations include:
 | LangGraph | Agent framework |
 | Mem0 | Agent memory |
 | PostgreSQL | Persistent storage |
-| SQLite | Local persistent memory store available in the foundation release |
+| SQLite | Local persistent memory store and runnable agent example |
 | Qdrant | Vector database |
 | OpenAI-compatible APIs | Built-in chat-completions adapter |
 | Ollama | Local model execution |

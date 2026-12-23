@@ -20,7 +20,9 @@ The current implementation also includes Markdown, CSV, JSON Lines, JUnit, basel
 history, quality-gate, state export/import, redaction, retry, scenario isolation, and
 report-validation workflows.
 
-The built-in OpenAI-compatible adapter is available for compatible chat-completions endpoints. Other provider and framework integrations are not implemented yet; they should be added as adapters without changing the runner or report formats.
+The built-in OpenAI-compatible adapter and a SQLite-backed agent example are available.
+Other provider and framework integrations are not implemented yet; they should be added
+as adapters without changing the runner or report formats.
 
 ## Flow
 
