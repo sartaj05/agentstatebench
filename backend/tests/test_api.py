@@ -30,6 +30,18 @@ def test_config_and_scenarios_expose_active_benchmark() -> None:
     assert scenarios_response.json()["scenarios"][0]["id"] == "memory-recall"
 
 
+def test_adapter_health_reports_source_and_target() -> None:
+    client = TestClient(create_app("examples/local-benchmark.json"))
+
+    response = client.get("/api/adapters/health")
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["status"] == "healthy"
+    assert payload["adapters"]["source"]["status"] == "healthy"
+    assert payload["adapters"]["target"]["status"] == "healthy"
+
+
 def test_scenarios_support_category_filters() -> None:
     client = TestClient(create_app("examples/local-benchmark.json"))
 

@@ -85,6 +85,7 @@ function App() {
   const [qualityConfig, setQualityConfig] = useState({ minPassRate: "100", maxFailures: "0", failOnWarning: false });
   const [categoryThresholds, setCategoryThresholds] = useState({});
   const [qualityGate, setQualityGate] = useState(null);
+  const [adapterHealth, setAdapterHealth] = useState(null);
   const fileInput = useRef(null);
   const selected = rawReport.comparisons?.find((item) => item.scenario_id === selectedId);
   const issueCount = rawReport.issues?.total ?? 0;
@@ -145,6 +146,17 @@ function App() {
     }
   }
 
+  async function loadAdapterHealth(silent = false) {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/adapters/health`);
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.detail || `Adapter health request failed (${response.status})`);
+      setAdapterHealth(payload);
+    } catch (healthError) {
+      if (!silent) setError(`Could not load adapter health: ${healthError.message}`);
+    }
+  }
+
   async function compareRuns() {
     if (!compareRunIds.left || !compareRunIds.right || compareRunIds.left === compareRunIds.right) {
       setError("Select two different benchmark runs to compare.");
@@ -191,6 +203,7 @@ function App() {
 
   useEffect(() => {
     loadHistory(true);
+    loadAdapterHealth(true);
   }, []);
 
   useEffect(() => {
@@ -316,6 +329,7 @@ function App() {
           <a className="nav-link" href="#performance-overview">Performance</a>
           <a className="nav-link" href="#compare">Compare</a>
           <a className="nav-link" href="#quality-gates">Quality gates</a>
+          <a className="nav-link" href="#adapter-health">Adapters</a>
           <a className="nav-link" href="#history">History</a>
         </nav>
         <div className="sidebar-note">
@@ -420,6 +434,11 @@ function App() {
           <div className="quality-controls"><label>Minimum pass rate (%)<input type="number" min="0" max="100" value={qualityConfig.minPassRate} onChange={(event) => setQualityConfig((current) => ({ ...current, minPassRate: event.target.value }))} /></label><label>Maximum failures<input type="number" min="0" value={qualityConfig.maxFailures} onChange={(event) => setQualityConfig((current) => ({ ...current, maxFailures: event.target.value }))} /></label><label className="checkbox-label"><input type="checkbox" checked={qualityConfig.failOnWarning} onChange={(event) => setQualityConfig((current) => ({ ...current, failOnWarning: event.target.checked }))} /> Fail on warnings</label></div>
           <div className="category-gates">{Object.entries(rawReport.categories || {}).map(([category, values]) => { const rate = values.total ? Math.round((values.passed / values.total) * 100) : 0; return <label key={category}><span>{category}</span><small>Current {rate}%</small><input type="number" min="0" max="100" value={categoryThresholds[category] ?? "100"} onChange={(event) => setCategoryThresholds((current) => ({ ...current, [category]: event.target.value }))} /></label>; })}</div>
           {qualityGate && <div className={`gate-result ${qualityGate.passed ? "passed" : "failed"}`}><strong>{qualityGate.passed ? "Quality gate passed" : "Quality gate failed"}</strong>{qualityGate.reasons?.length ? <ul>{qualityGate.reasons.map((reason) => <li key={reason}>{reason}</li>)}</ul> : <span>All configured thresholds are satisfied.</span>}</div>}
+        </section>
+
+        <section id="adapter-health" className="panel adapter-panel">
+          <div className="panel-heading"><div><p className="eyebrow">Runtime diagnostics</p><h3>Adapter health</h3></div><div className="adapter-heading-actions"><span className={`result ${adapterHealth?.status === "healthy" ? "pass" : "fail"}`}>{adapterHealth ? adapterHealth.status : "Unknown"}</span><button className="button secondary compact" onClick={() => loadAdapterHealth(false)}>Refresh</button></div></div>
+          {adapterHealth ? <div className="adapter-grid">{Object.entries(adapterHealth.adapters || {}).map(([label, adapter]) => <article className="adapter-card" key={label}><div className="adapter-card-heading"><strong>{label}</strong><span className={`result ${adapter.status === "healthy" ? "pass" : "fail"}`}>{adapter.status}</span></div><p>{adapter.name || adapter.type}</p>{adapter.error ? <div className="adapter-error">{adapter.error}</div> : <div className="adapter-counts"><span>Memory <strong>{adapter.memories}</strong></span><span>Permissions <strong>{adapter.permissions}</strong></span><span>Tools <strong>{adapter.tools}</strong></span></div>}</article>)}</div> : <div className="empty-state"><span>?</span><div><strong>Health not loaded</strong><p>Start the API and refresh to validate both adapters.</p></div></div>}
         </section>
 
         <section className="content-grid detail-grid">

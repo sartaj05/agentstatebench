@@ -15,7 +15,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from . import __version__
-from .adapters.factory import build_adapter
+from .adapters.factory import available_adapters, build_adapter
+from .adapters.validation import require_valid_adapter
 from .config import load_config, select_scenarios
 from .quality import evaluate_saved_quality_gate
 from .reporting.history import summarize_trends
@@ -249,6 +250,45 @@ def create_app(config_path: str | Path | None = None) -> FastAPI:
             "source_type": benchmark_config.source.get("type", "mock"),
             "target_type": benchmark_config.target.get("type", "mock"),
             "scenario_count": len(benchmark_config.scenarios),
+        }
+
+    @app.get("/api/adapters/health")
+    def adapter_health() -> dict[str, Any]:
+        path, benchmark_config = _load_requested_config(None, state)
+        adapters: dict[str, Any] = {}
+        overall_healthy = True
+        adapter_configs = (("source", benchmark_config.source), ("target", benchmark_config.target))
+        for label, adapter_config in adapter_configs:
+            adapter = None
+            try:
+                adapter = build_adapter(adapter_config, name=label)
+                require_valid_adapter(adapter)
+                snapshot = adapter.export_state()
+                adapters[label] = {
+                    "status": "healthy",
+                    "name": adapter.name,
+                    "type": adapter_config.get("type", "mock"),
+                    "memories": len(snapshot.memories),
+                    "permissions": len(snapshot.permissions),
+                    "tools": len(snapshot.tools),
+                    "fingerprint": snapshot.fingerprint(),
+                }
+            except Exception as exc:
+                overall_healthy = False
+                adapters[label] = {
+                    "status": "unhealthy",
+                    "type": adapter_config.get("type", "mock"),
+                    "error": f"{type(exc).__name__}: {exc}",
+                }
+            finally:
+                close = getattr(adapter, "close", None)
+                if callable(close):
+                    close()
+        return {
+            "status": "healthy" if overall_healthy else "degraded",
+            "config_path": str(path),
+            "registered_adapters": list(available_adapters()),
+            "adapters": adapters,
         }
 
     @app.get("/api/scenarios")
