@@ -80,6 +80,8 @@ function App() {
   const [scenarioCategory, setScenarioCategory] = useState("all");
   const [scenarioStatus, setScenarioStatus] = useState("all");
   const [isDetailOpen, setIsDetailOpen] = useState(false);
+  const [compareRunIds, setCompareRunIds] = useState({ left: "", right: "" });
+  const [comparisonReports, setComparisonReports] = useState({ left: null, right: null });
   const fileInput = useRef(null);
   const selected = rawReport.comparisons?.find((item) => item.scenario_id === selectedId);
   const issueCount = rawReport.issues?.total ?? 0;
@@ -114,6 +116,15 @@ function App() {
   );
   const securityPassed = securityComparisons.filter((comparison) => comparison.passed).length;
   const securityIssues = securityComparisons.reduce((total, comparison) => total + (comparison.issues?.length || 0), 0);
+  const comparisonRows = useMemo(() => {
+    const leftById = new Map((comparisonReports.left?.comparisons || []).map((item) => [item.scenario_id, item]));
+    const rightById = new Map((comparisonReports.right?.comparisons || []).map((item) => [item.scenario_id, item]));
+    return [...new Set([...leftById.keys(), ...rightById.keys()])].map((scenarioId) => ({
+      scenarioId,
+      left: leftById.get(scenarioId),
+      right: rightById.get(scenarioId),
+    }));
+  }, [comparisonReports]);
 
   async function loadHistory(silent = false) {
     try {
@@ -123,8 +134,35 @@ function App() {
         throw new Error(payload.detail || `History request failed (${response.status})`);
       }
       setHistory(payload);
+      setCompareRunIds((current) => current.left && current.right
+        ? current
+        : { left: payload.entries?.[1]?.run_id || "", right: payload.entries?.[0]?.run_id || "" });
     } catch (historyError) {
       if (!silent) setError(`Could not load history: ${historyError.message}`);
+    }
+  }
+
+  async function compareRuns() {
+    if (!compareRunIds.left || !compareRunIds.right || compareRunIds.left === compareRunIds.right) {
+      setError("Select two different benchmark runs to compare.");
+      return;
+    }
+    setError("");
+    try {
+      const [leftResponse, rightResponse] = await Promise.all([
+        fetch(`${API_BASE_URL}/api/runs/${compareRunIds.left}`),
+        fetch(`${API_BASE_URL}/api/runs/${compareRunIds.right}`),
+      ]);
+      const [left, right] = await Promise.all([
+        leftResponse.json().catch(() => ({})),
+        rightResponse.json().catch(() => ({})),
+      ]);
+      if (!leftResponse.ok || !rightResponse.ok) {
+        throw new Error(left.detail || right.detail || "Could not load both reports.");
+      }
+      setComparisonReports({ left, right });
+    } catch (compareError) {
+      setError(`Could not compare runs: ${compareError.message}`);
     }
   }
 
@@ -246,6 +284,7 @@ function App() {
           <a className="nav-link" href="#scenarios">Scenarios</a>
           <a className="nav-link" href="#security-overview">Security</a>
           <a className="nav-link" href="#performance-overview">Performance</a>
+          <a className="nav-link" href="#compare">Compare</a>
           <a className="nav-link" href="#history">History</a>
         </nav>
         <div className="sidebar-note">
@@ -337,6 +376,12 @@ function App() {
           <div className="panel-heading"><div><p className="eyebrow">Performance analysis</p><h3>Latency & workload</h3></div><span className="trend-chip">p95</span></div>
           <div className="performance-stats"><div><span>Source p95</span><strong>{formatNumber(rawReport.metrics?.source_p95_latency_ms, "ms")}</strong></div><div><span>Target p95</span><strong className="success">{formatNumber(rawReport.metrics?.target_p95_latency_ms, "ms")}</strong></div><div><span>Target average</span><strong>{formatNumber(rawReport.metrics?.target_average_latency_ms, "ms")}</strong></div><div><span>Run duration</span><strong>{formatNumber(rawReport.duration_ms, "ms")}</strong></div><div><span>Source tokens</span><strong>{formatNumber(rawReport.metrics?.source_total_tokens)}</strong></div><div><span>Target tokens</span><strong>{formatNumber(rawReport.metrics?.target_total_tokens)}</strong></div></div>
           <div className="latency-bars"><div className="latency-bar-row"><span>Source p95</span><div className="progress-track"><span style={{ width: `${Math.min((Number(rawReport.metrics?.source_p95_latency_ms || 0) / Math.max(Number(rawReport.metrics?.source_p95_latency_ms || 0), Number(rawReport.metrics?.target_p95_latency_ms || 0), 1)) * 100, 100)}%` }} /></div><strong>{formatNumber(rawReport.metrics?.source_p95_latency_ms, "ms")}</strong></div><div className="latency-bar-row"><span>Target p95</span><div className="progress-track"><span className="target-bar" style={{ width: `${Math.min((Number(rawReport.metrics?.target_p95_latency_ms || 0) / Math.max(Number(rawReport.metrics?.source_p95_latency_ms || 0), Number(rawReport.metrics?.target_p95_latency_ms || 0), 1)) * 100, 100)}%` }} /></div><strong>{formatNumber(rawReport.metrics?.target_p95_latency_ms, "ms")}</strong></div></div>
+        </section>
+
+        <section id="compare" className="panel compare-panel">
+          <div className="panel-heading"><div><p className="eyebrow">Regression review</p><h3>Compare runs</h3></div><button className="button secondary compact" onClick={compareRuns} disabled={history.entries.length < 2}>Compare</button></div>
+          <div className="compare-controls"><label>Baseline<select value={compareRunIds.left} onChange={(event) => setCompareRunIds((current) => ({ ...current, left: event.target.value }))}><option value="">Select run</option>{history.entries.map((entry) => <option key={`left-${entry.run_id}`} value={entry.run_id}>{entry.run_id.slice(0, 8)} · {entry.status}</option>)}</select></label><label>Current<select value={compareRunIds.right} onChange={(event) => setCompareRunIds((current) => ({ ...current, right: event.target.value }))}><option value="">Select run</option>{history.entries.map((entry) => <option key={`right-${entry.run_id}`} value={entry.run_id}>{entry.run_id.slice(0, 8)} · {entry.status}</option>)}</select></label></div>
+          {comparisonReports.left && comparisonReports.right ? <><div className="compare-metrics"><div><span>Pass rate</span><strong>{formatNumber(comparisonReports.left.pass_rate * 100, "%")} → {formatNumber(comparisonReports.right.pass_rate * 100, "%")}</strong></div><div><span>Target p95</span><strong>{formatNumber(comparisonReports.left.metrics?.target_p95_latency_ms, "ms")} → {formatNumber(comparisonReports.right.metrics?.target_p95_latency_ms, "ms")}</strong></div><div><span>Changed scenarios</span><strong>{comparisonRows.filter((row) => row.left?.passed !== row.right?.passed).length}</strong></div></div><div className="compare-table"><div className="compare-table-heading"><span>Scenario</span><span>Baseline</span><span>Current</span></div>{comparisonRows.map((row) => <div className="compare-table-row" key={row.scenarioId}><strong>{row.scenarioId}</strong><span className={row.left?.passed ? "pass-text" : "fail-text"}>{row.left ? (row.left.passed ? "Passed" : "Failed") : "Missing"}</span><span className={row.right?.passed ? "pass-text" : "fail-text"}>{row.right ? (row.right.passed ? "Passed" : "Failed") : "Missing"}</span></div>)}</div></> : <div className="empty-state"><span>↔</span><div><strong>Select two runs</strong><p>Choose a baseline and current run, then compare their results.</p></div></div>}
         </section>
 
         <section className="content-grid detail-grid">
