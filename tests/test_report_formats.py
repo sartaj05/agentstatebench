@@ -48,7 +48,25 @@ def test_html_report_contains_run_id_and_adapters() -> None:
 
     assert report["run_id"] in html
     assert "source" in html and "target" in html
-    assert "Latency p95" in html
+    assert "Target p95" in html
+    assert "Pass rate" in html
+    assert "Structured issues" in html
+    assert "No structured issues." in html
+
+
+def test_html_report_renders_structured_issue_details() -> None:
+    report = _report_dict()
+    report["comparisons"][0]["issues"] = [
+        {"code": "memory.state_drift", "message": "memory changed", "severity": "error"}
+    ]
+    report["issues"] = {"total": 1, "by_severity": {"info": 0, "warning": 0, "error": 1}}
+
+    html = render_html(report)
+
+    assert "memory.state_drift" in html
+    assert "memory changed" in html
+    assert "Structured issues" in html
+    assert "No structured issues." not in html
 
 
 def test_junit_report_is_valid_xml() -> None:
