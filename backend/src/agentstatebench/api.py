@@ -6,8 +6,9 @@ import argparse
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
-from threading import Lock
+from threading import Lock, Thread
 from typing import Any
+from uuid import uuid4
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
@@ -42,12 +43,36 @@ class RunRequest(BaseModel):
 
 
 @dataclass
+class RunJob:
+    """State for one background benchmark run."""
+
+    job_id: str
+    status: str = "queued"
+    progress: int = 0
+    current_scenario: str | None = None
+    report: dict[str, Any] | None = None
+    error: str | None = None
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "job_id": self.job_id,
+            "status": self.status,
+            "progress": self.progress,
+            "current_scenario": self.current_scenario,
+            "run_id": self.report.get("run_id") if self.report else None,
+            "report": self.report,
+            "error": self.error,
+        }
+
+
+@dataclass
 class ApiState:
     """In-memory state for one local API process."""
 
     config_path: Path
     reports: dict[str, dict[str, Any]] = field(default_factory=dict)
     report_order: list[str] = field(default_factory=list)
+    jobs: dict[str, RunJob] = field(default_factory=dict)
     lock: Lock = field(default_factory=Lock)
 
     def remember(self, report: dict[str, Any]) -> None:
@@ -67,6 +92,23 @@ class ApiState:
         with self.lock:
             reports = [self.reports[run_id] for run_id in reversed(self.report_order)]
         return reports[:limit]
+
+    def add_job(self, job: RunJob) -> None:
+        with self.lock:
+            self.jobs[job.job_id] = job
+
+    def update_job(self, job_id: str, **changes: Any) -> RunJob | None:
+        with self.lock:
+            job = self.jobs.get(job_id)
+            if job is None:
+                return None
+            for key, value in changes.items():
+                setattr(job, key, value)
+            return job
+
+    def get_job(self, job_id: str) -> RunJob | None:
+        with self.lock:
+            return self.jobs.get(job_id)
 
 
 def _config_path(value: str | None, state: ApiState) -> Path:
@@ -106,6 +148,43 @@ def _run_summary(report: dict[str, Any]) -> dict[str, Any]:
         "summary": report["summary"],
         "pass_rate": report["pass_rate"],
     }
+
+
+def _prepare_run(request: RunRequest, state: ApiState):
+    path, benchmark_config = _load_requested_config(request.config_path, state)
+    try:
+        selected = select_scenarios(
+            benchmark_config.scenarios,
+            category=request.category,
+            scenario_ids=tuple(request.scenario_ids),
+            tags=tuple(request.tags),
+            exclude_scenario_ids=tuple(request.excluded_scenario_ids),
+            exclude_tags=tuple(request.excluded_tags),
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return path, benchmark_config, selected
+
+
+def _execute_run(request, path, benchmark_config, selected, *, on_scenario=None):
+    source = build_adapter(benchmark_config.source, name="source")
+    target = build_adapter(benchmark_config.target, name="target")
+    report = BenchmarkRunner(
+        source,
+        target,
+        selected,
+        project=benchmark_config.project,
+        migration_components=benchmark_config.migration_components,
+        on_scenario=on_scenario,
+        apply_migration=not request.dry_run_migration,
+        dry_run=request.dry_run_migration,
+        repeat=request.repeat,
+        isolate_scenarios=request.isolate_scenarios,
+        fail_fast=request.fail_fast,
+    ).run()
+    report_data = report.to_dict()
+    report_data["config_path"] = str(path)
+    return report_data
 
 
 def _cors_origins() -> list[str]:
@@ -180,36 +259,60 @@ def create_app(config_path: str | Path | None = None) -> FastAPI:
 
     @app.post("/api/runs")
     def run_benchmark(request: RunRequest) -> dict[str, Any]:
-        path, benchmark_config = _load_requested_config(request.config_path, state)
+        path, benchmark_config, selected = _prepare_run(request, state)
         try:
-            selected = select_scenarios(
-                benchmark_config.scenarios,
-                category=request.category,
-                scenario_ids=tuple(request.scenario_ids),
-                tags=tuple(request.tags),
-                exclude_scenario_ids=tuple(request.excluded_scenario_ids),
-                exclude_tags=tuple(request.excluded_tags),
-            )
-            source = build_adapter(benchmark_config.source, name="source")
-            target = build_adapter(benchmark_config.target, name="target")
-            report = BenchmarkRunner(
-                source,
-                target,
-                selected,
-                project=benchmark_config.project,
-                migration_components=benchmark_config.migration_components,
-                apply_migration=not request.dry_run_migration,
-                dry_run=request.dry_run_migration,
-                repeat=request.repeat,
-                isolate_scenarios=request.isolate_scenarios,
-                fail_fast=request.fail_fast,
-            ).run()
+            report_data = _execute_run(request, path, benchmark_config, selected)
         except (ValueError, OSError) as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
-        report_data = report.to_dict()
-        report_data["config_path"] = str(path)
         state.remember(report_data)
         return report_data
+
+    @app.post("/api/runs/jobs", status_code=202)
+    def start_run_job(request: RunRequest) -> dict[str, Any]:
+        path, benchmark_config, selected = _prepare_run(request, state)
+        job = RunJob(job_id=uuid4().hex)
+        state.add_job(job)
+
+        def worker() -> None:
+            state.update_job(job.job_id, status="running")
+            completed = 0
+            total = max(len(selected) * request.repeat, 1)
+
+            def on_scenario(scenario, _comparison) -> None:
+                nonlocal completed
+                completed += 1
+                state.update_job(
+                    job.job_id,
+                    progress=min(round(completed / total * 100), 99),
+                    current_scenario=scenario.id,
+                )
+
+            try:
+                report_data = _execute_run(
+                    request,
+                    path,
+                    benchmark_config,
+                    selected,
+                    on_scenario=on_scenario,
+                )
+                state.remember(report_data)
+                state.update_job(
+                    job.job_id,
+                    status="completed",
+                    progress=100,
+                    current_scenario=None,
+                    report=report_data,
+                )
+            except Exception as exc:  # pragma: no cover - exercised through failure responses
+                state.update_job(
+                    job.job_id,
+                    status="failed",
+                    current_scenario=None,
+                    error=f"{type(exc).__name__}: {exc}",
+                )
+
+        Thread(target=worker, name=f"agentstatebench-{job.job_id[:8]}", daemon=True).start()
+        return job.to_dict()
 
     @app.get("/api/runs")
     def list_runs(limit: int = Query(default=10, ge=1, le=100)) -> dict[str, Any]:
@@ -222,6 +325,13 @@ def create_app(config_path: str | Path | None = None) -> FastAPI:
         if report is None:
             raise HTTPException(status_code=404, detail="No benchmark runs are available")
         return report
+
+    @app.get("/api/runs/jobs/{job_id}")
+    def get_run_job(job_id: str) -> dict[str, Any]:
+        job = state.get_job(job_id)
+        if job is None:
+            raise HTTPException(status_code=404, detail=f"Unknown run job: {job_id}")
+        return job.to_dict()
 
     @app.get("/api/runs/{run_id}")
     def get_run(run_id: str) -> dict[str, Any]:

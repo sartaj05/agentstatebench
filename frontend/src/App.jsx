@@ -39,6 +39,7 @@ function App() {
   const [fileName, setFileName] = useState("Demo preview");
   const [error, setError] = useState("");
   const [isRunning, setIsRunning] = useState(false);
+  const [runProgress, setRunProgress] = useState({ progress: 0, currentScenario: "" });
   const fileInput = useRef(null);
   const selected = report.comparisons?.find((item) => item.scenario_id === selectedId);
   const issueCount = report.issues?.total ?? 0;
@@ -79,9 +80,10 @@ function App() {
 
   async function runBenchmark() {
     setIsRunning(true);
+    setRunProgress({ progress: 0, currentScenario: "Preparing benchmark" });
     setError("");
     try {
-      const response = await fetch(`${API_BASE_URL}/api/runs`, {
+      const response = await fetch(`${API_BASE_URL}/api/runs/jobs`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({}),
@@ -90,11 +92,29 @@ function App() {
       if (!response.ok) {
         throw new Error(payload.detail || `Benchmark request failed (${response.status})`);
       }
-      if (!payload.summary || !Array.isArray(payload.comparisons)) {
+      let job = payload;
+      while (job.status === "queued" || job.status === "running") {
+        await new Promise((resolve) => setTimeout(resolve, 150));
+        const pollResponse = await fetch(`${API_BASE_URL}/api/runs/jobs/${job.job_id}`);
+        const pollPayload = await pollResponse.json().catch(() => ({}));
+        if (!pollResponse.ok) {
+          throw new Error(pollPayload.detail || `Progress request failed (${pollResponse.status})`);
+        }
+        job = pollPayload;
+        setRunProgress({
+          progress: job.progress ?? 0,
+          currentScenario: job.current_scenario || "Finalizing report",
+        });
+      }
+      if (job.status === "failed") {
+        throw new Error(job.error || "The benchmark job failed.");
+      }
+      if (!job.report?.summary || !Array.isArray(job.report.comparisons)) {
         throw new Error("The API returned an invalid AgentStateBench report.");
       }
-      setReport(payload);
-      setSelectedId(payload.comparisons[0]?.scenario_id ?? "");
+      setRunProgress({ progress: 100, currentScenario: "Complete" });
+      setReport(job.report);
+      setSelectedId(job.report.comparisons[0]?.scenario_id ?? "");
       setFileName("Latest API run");
     } catch (runError) {
       setError(`Could not run benchmark: ${runError.message}`);
@@ -132,7 +152,7 @@ function App() {
           </div>
           <div className="topbar-actions">
             <button className="button secondary" disabled={isRunning} onClick={runBenchmark}>
-              {isRunning ? "Running..." : "Run benchmark"}
+              {isRunning ? `Running ${runProgress.progress}%` : "Run benchmark"}
             </button>
             <span className={`status-badge ${isRunning ? "running" : status}`}><span className="status-dot" />{isRunning ? "running" : status}</span>
             <button className="button primary" onClick={() => fileInput.current?.click()}>
@@ -143,6 +163,11 @@ function App() {
         </header>
 
         {error && <div className="alert">{error}</div>}
+        {isRunning && <div className="run-progress" role="status" aria-live="polite">
+          <div className="run-progress-heading"><span>Benchmark in progress</span><strong>{runProgress.progress}%</strong></div>
+          <div className="run-progress-track"><span style={{ width: `${runProgress.progress}%` }} /></div>
+          <p>Current scenario: <strong>{runProgress.currentScenario}</strong></p>
+        </div>}
         <div className="loaded-file">Viewing <strong>{fileName}</strong></div>
 
         <section id="overview" className="metric-grid">

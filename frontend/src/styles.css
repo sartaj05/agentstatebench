@@ -36,6 +36,13 @@ code { color: #9fc4f4; font-size: 11px; }
 .loaded-file { color: #6782a4; font-size: 11px; margin: 20px 0 12px; }
 .loaded-file strong { color: #9bb9dc; }
 .alert { background: #4a2430; border: 1px solid #aa546a; border-radius: 9px; color: #ffb0bc; font-size: 12px; padding: 11px 14px; }
+.run-progress { background: #0d1f35; border: 1px solid #2d5a7d; border-radius: 12px; margin-top: 18px; padding: 13px 15px; }
+.run-progress-heading { color: #b9d8f5; display: flex; font-size: 12px; justify-content: space-between; }
+.run-progress-heading strong { color: #63e6be; }
+.run-progress-track { background: #172940; border-radius: 10px; height: 7px; margin-top: 10px; overflow: hidden; }
+.run-progress-track span { background: linear-gradient(90deg, #63e6be, #6ea8fe); border-radius: inherit; display: block; height: 100%; transition: width .2s ease; }
+.run-progress p { color: #7892b0; font-size: 11px; margin: 8px 0 0; }
+.run-progress p strong { color: #c5d7ed; }
 .metric-grid { display: grid; gap: 12px; grid-template-columns: repeat(6, 1fr); }
 .metric-card, .panel { background: #0d1b2fdb; border: 1px solid #1b304b; border-radius: 15px; box-shadow: 0 15px 50px #0000001a; }
 .metric-card { padding: 17px; }

@@ -1,5 +1,7 @@
 """Tests for the local FastAPI service."""
 
+import time
+
 from fastapi.testclient import TestClient
 
 from agentstatebench.api import create_app
@@ -70,3 +72,25 @@ def test_run_endpoint_rejects_unknown_scenario() -> None:
 
     assert response.status_code == 400
     assert "Unknown scenario" in response.json()["detail"]
+
+
+def test_background_run_job_reports_progress_and_result() -> None:
+    client = TestClient(create_app("examples/local-benchmark.json"))
+
+    response = client.post(
+        "/api/runs/jobs",
+        json={"scenario_ids": ["memory-recall"]},
+    )
+
+    assert response.status_code == 202
+    job_id = response.json()["job_id"]
+    job = response.json()
+    for _ in range(50):
+        if job["status"] == "completed":
+            break
+        time.sleep(0.01)
+        job = client.get(f"/api/runs/jobs/{job_id}").json()
+
+    assert job["status"] == "completed"
+    assert job["progress"] == 100
+    assert job["report"]["summary"] == {"total": 1, "passed": 1, "failed": 0}
