@@ -12,7 +12,7 @@ from threading import Lock, Thread
 from typing import Any
 from uuid import uuid4
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Response
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
@@ -21,6 +21,7 @@ from .adapters.factory import available_adapters, build_adapter
 from .adapters.validation import require_valid_adapter
 from .config import load_config, select_scenarios
 from .quality import evaluate_saved_quality_gate
+from .reporting.csv import render_csv
 from .reporting.history import summarize_trends
 from .runner import BenchmarkRunner
 
@@ -510,6 +511,30 @@ def create_app(
         if report is None:
             raise HTTPException(status_code=404, detail="No benchmark runs are available")
         return report
+
+    @app.get("/api/runs/{run_id}/export")
+    def export_run(run_id: str, format: str = Query(default="csv")) -> Response:
+        with state.lock:
+            report = state.reports.get(run_id)
+        if report is None:
+            report = next(
+                (item for item in state.archived_reports() if item["run_id"] == run_id), None
+            )
+        if report is None:
+            raise HTTPException(status_code=404, detail=f"Unknown run id: {run_id}")
+        if format == "json":
+            return Response(
+                content=json.dumps(report, indent=2),
+                media_type="application/json",
+                headers={"Content-Disposition": f'attachment; filename="{run_id}.json"'},
+            )
+        if format != "csv":
+            raise HTTPException(status_code=400, detail="Supported export formats: csv, json")
+        return Response(
+            content=render_csv(report),
+            media_type="text/csv",
+            headers={"Content-Disposition": f'attachment; filename="{run_id}.csv"'},
+        )
 
     @app.get("/api/runs/jobs/{job_id}")
     def get_run_job(job_id: str) -> dict[str, Any]:

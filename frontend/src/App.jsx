@@ -352,6 +352,26 @@ function App() {
     URL.revokeObjectURL(url);
   }
 
+  async function downloadCsv() {
+    if (!rawReport.run_id || rawReport.run_id === "demo-preview") {
+      setError("Run a benchmark through the API before downloading CSV.");
+      return;
+    }
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/runs/${rawReport.run_id}/export?format=csv`);
+      if (!response.ok) throw new Error(`CSV export failed (${response.status})`);
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `${rawReport.run_id}.csv`;
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch (exportError) {
+      setError(`Could not download CSV: ${exportError.message}`);
+    }
+  }
+
   async function runBenchmark() {
     setIsRunning(true);
     setRunProgress({ progress: 0, currentScenario: "Preparing benchmark" });
@@ -435,6 +455,7 @@ function App() {
               {isLoadingReport ? "Loading..." : "Load latest"}
             </button>
             <button className="button secondary" onClick={downloadReport}>Download JSON</button>
+            <button className="button secondary" onClick={downloadCsv}>Download CSV</button>
             <button className="button secondary theme-toggle" onClick={() => setTheme((current) => current === "dark" ? "light" : "dark")} aria-pressed={theme === "light"}>{theme === "dark" ? "Light mode" : "Dark mode"}</button>
             <button className="button primary" onClick={() => fileInput.current?.click()}>
               Load report JSON

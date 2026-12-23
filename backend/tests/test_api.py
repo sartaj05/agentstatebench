@@ -82,6 +82,17 @@ def test_scenario_config_metadata_can_be_updated() -> None:
     )
 
 
+def test_report_can_be_exported_as_csv() -> None:
+    client = TestClient(create_app("examples/local-benchmark.json"))
+    report = client.post("/api/runs", json={"scenario_ids": ["memory-recall"]}).json()
+
+    response = client.get(f"/api/runs/{report['run_id']}/export", params={"format": "csv"})
+
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/csv")
+    assert "scenario_id" in response.text
+
+
 def test_scenarios_support_category_filters() -> None:
     client = TestClient(create_app("examples/local-benchmark.json"))
 

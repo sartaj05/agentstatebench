@@ -37,6 +37,7 @@ The service listens on `http://127.0.0.1:8000` by default. Useful endpoints:
 - `GET /api/history` - return run history with pass-rate and latency trends
 - `POST /api/quality-gate` - evaluate editable quality thresholds for a report
 - `GET /api/runs/{run_id}` - retrieve one report
+- `GET /api/runs/{run_id}/export?format=csv` - download a report as CSV
 
 Use `--config path/to/benchmark.json` or `AGENTSTATEBENCH_CONFIG` to select a default
 configuration. CORS allows the local Vite frontend ports by default; override them with
