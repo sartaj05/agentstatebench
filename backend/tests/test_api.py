@@ -108,3 +108,22 @@ def test_history_returns_entries_and_trends() -> None:
     assert len(payload["entries"]) == 2
     assert payload["trends"]["runs"] == 2
     assert payload["trends"]["pass_rate"]["latest"] == 1.0
+
+
+def test_quality_gate_evaluates_latest_report() -> None:
+    client = TestClient(create_app("examples/local-benchmark.json"))
+    report = client.post("/api/runs", json={"scenario_ids": ["memory-recall"]}).json()
+
+    response = client.post(
+        "/api/quality-gate",
+        json={
+            "run_id": report["run_id"],
+            "min_pass_rate": 1.0,
+            "max_failures": 0,
+            "category_thresholds": {"memory": 1.0},
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.json()["passed"] is True
+    assert response.json()["reasons"] == []

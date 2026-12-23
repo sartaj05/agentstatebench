@@ -82,6 +82,9 @@ function App() {
   const [isDetailOpen, setIsDetailOpen] = useState(false);
   const [compareRunIds, setCompareRunIds] = useState({ left: "", right: "" });
   const [comparisonReports, setComparisonReports] = useState({ left: null, right: null });
+  const [qualityConfig, setQualityConfig] = useState({ minPassRate: "100", maxFailures: "0", failOnWarning: false });
+  const [categoryThresholds, setCategoryThresholds] = useState({});
+  const [qualityGate, setQualityGate] = useState(null);
   const fileInput = useRef(null);
   const selected = rawReport.comparisons?.find((item) => item.scenario_id === selectedId);
   const issueCount = rawReport.issues?.total ?? 0;
@@ -166,9 +169,36 @@ function App() {
     }
   }
 
+  async function evaluateQualityGate() {
+    setError("");
+    try {
+      const availableRun = history.entries.some((entry) => entry.run_id === rawReport.run_id);
+      const payload = {
+        run_id: availableRun ? rawReport.run_id : null,
+        min_pass_rate: qualityConfig.minPassRate === "" ? null : Number(qualityConfig.minPassRate) / 100,
+        max_failures: qualityConfig.maxFailures === "" ? null : Number(qualityConfig.maxFailures),
+        fail_on_warning: qualityConfig.failOnWarning,
+        category_thresholds: Object.fromEntries(Object.entries(categoryThresholds).filter(([, value]) => value !== "").map(([category, value]) => [category, Number(value) / 100])),
+      };
+      const response = await fetch(`${API_BASE_URL}/api/quality-gate`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.detail || `Quality gate request failed (${response.status})`);
+      setQualityGate(result);
+    } catch (gateError) {
+      setError(`Could not evaluate quality gate: ${gateError.message}`);
+    }
+  }
+
   useEffect(() => {
     loadHistory(true);
   }, []);
+
+  useEffect(() => {
+    setCategoryThresholds((current) => Object.fromEntries(
+      Object.keys(rawReport.categories || {}).map((category) => [category, current[category] ?? "100"]),
+    ));
+    setQualityGate(null);
+  }, [rawReport.categories]);
 
   const cards = useMemo(
     () => [
@@ -285,6 +315,7 @@ function App() {
           <a className="nav-link" href="#security-overview">Security</a>
           <a className="nav-link" href="#performance-overview">Performance</a>
           <a className="nav-link" href="#compare">Compare</a>
+          <a className="nav-link" href="#quality-gates">Quality gates</a>
           <a className="nav-link" href="#history">History</a>
         </nav>
         <div className="sidebar-note">
@@ -382,6 +413,13 @@ function App() {
           <div className="panel-heading"><div><p className="eyebrow">Regression review</p><h3>Compare runs</h3></div><button className="button secondary compact" onClick={compareRuns} disabled={history.entries.length < 2}>Compare</button></div>
           <div className="compare-controls"><label>Baseline<select value={compareRunIds.left} onChange={(event) => setCompareRunIds((current) => ({ ...current, left: event.target.value }))}><option value="">Select run</option>{history.entries.map((entry) => <option key={`left-${entry.run_id}`} value={entry.run_id}>{entry.run_id.slice(0, 8)} · {entry.status}</option>)}</select></label><label>Current<select value={compareRunIds.right} onChange={(event) => setCompareRunIds((current) => ({ ...current, right: event.target.value }))}><option value="">Select run</option>{history.entries.map((entry) => <option key={`right-${entry.run_id}`} value={entry.run_id}>{entry.run_id.slice(0, 8)} · {entry.status}</option>)}</select></label></div>
           {comparisonReports.left && comparisonReports.right ? <><div className="compare-metrics"><div><span>Pass rate</span><strong>{formatNumber(comparisonReports.left.pass_rate * 100, "%")} → {formatNumber(comparisonReports.right.pass_rate * 100, "%")}</strong></div><div><span>Target p95</span><strong>{formatNumber(comparisonReports.left.metrics?.target_p95_latency_ms, "ms")} → {formatNumber(comparisonReports.right.metrics?.target_p95_latency_ms, "ms")}</strong></div><div><span>Changed scenarios</span><strong>{comparisonRows.filter((row) => row.left?.passed !== row.right?.passed).length}</strong></div></div><div className="compare-table"><div className="compare-table-heading"><span>Scenario</span><span>Baseline</span><span>Current</span></div>{comparisonRows.map((row) => <div className="compare-table-row" key={row.scenarioId}><strong>{row.scenarioId}</strong><span className={row.left?.passed ? "pass-text" : "fail-text"}>{row.left ? (row.left.passed ? "Passed" : "Failed") : "Missing"}</span><span className={row.right?.passed ? "pass-text" : "fail-text"}>{row.right ? (row.right.passed ? "Passed" : "Failed") : "Missing"}</span></div>)}</div></> : <div className="empty-state"><span>↔</span><div><strong>Select two runs</strong><p>Choose a baseline and current run, then compare their results.</p></div></div>}
+        </section>
+
+        <section id="quality-gates" className="panel quality-panel">
+          <div className="panel-heading"><div><p className="eyebrow">Release controls</p><h3>Category quality gates</h3></div><button className="button primary compact" onClick={evaluateQualityGate}>Evaluate</button></div>
+          <div className="quality-controls"><label>Minimum pass rate (%)<input type="number" min="0" max="100" value={qualityConfig.minPassRate} onChange={(event) => setQualityConfig((current) => ({ ...current, minPassRate: event.target.value }))} /></label><label>Maximum failures<input type="number" min="0" value={qualityConfig.maxFailures} onChange={(event) => setQualityConfig((current) => ({ ...current, maxFailures: event.target.value }))} /></label><label className="checkbox-label"><input type="checkbox" checked={qualityConfig.failOnWarning} onChange={(event) => setQualityConfig((current) => ({ ...current, failOnWarning: event.target.checked }))} /> Fail on warnings</label></div>
+          <div className="category-gates">{Object.entries(rawReport.categories || {}).map(([category, values]) => { const rate = values.total ? Math.round((values.passed / values.total) * 100) : 0; return <label key={category}><span>{category}</span><small>Current {rate}%</small><input type="number" min="0" max="100" value={categoryThresholds[category] ?? "100"} onChange={(event) => setCategoryThresholds((current) => ({ ...current, [category]: event.target.value }))} /></label>; })}</div>
+          {qualityGate && <div className={`gate-result ${qualityGate.passed ? "passed" : "failed"}`}><strong>{qualityGate.passed ? "Quality gate passed" : "Quality gate failed"}</strong>{qualityGate.reasons?.length ? <ul>{qualityGate.reasons.map((reason) => <li key={reason}>{reason}</li>)}</ul> : <span>All configured thresholds are satisfied.</span>}</div>}
         </section>
 
         <section className="content-grid detail-grid">

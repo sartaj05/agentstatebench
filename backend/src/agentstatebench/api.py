@@ -17,6 +17,7 @@ from pydantic import BaseModel, Field
 from . import __version__
 from .adapters.factory import build_adapter
 from .config import load_config, select_scenarios
+from .quality import evaluate_saved_quality_gate
 from .reporting.history import summarize_trends
 from .runner import BenchmarkRunner
 
@@ -41,6 +42,16 @@ class RunRequest(BaseModel):
     repeat: int = Field(default=1, ge=1)
     isolate_scenarios: bool = False
     fail_fast: bool = False
+
+
+class QualityGateRequest(BaseModel):
+    """Thresholds used to evaluate one stored benchmark report."""
+
+    run_id: str | None = None
+    min_pass_rate: float | None = Field(default=None, ge=0, le=1)
+    max_failures: int | None = Field(default=None, ge=0)
+    fail_on_warning: bool = False
+    category_thresholds: dict[str, float] = Field(default_factory=dict)
 
 
 @dataclass
@@ -328,6 +339,28 @@ def create_app(config_path: str | Path | None = None) -> FastAPI:
         return {
             "entries": [_run_summary(report) for report in reports],
             "trends": summarize_trends(reports),
+        }
+
+    @app.post("/api/quality-gate")
+    def quality_gate(request: QualityGateRequest) -> dict[str, Any]:
+        report = state.latest() if request.run_id is None else state.reports.get(request.run_id)
+        if report is None:
+            raise HTTPException(status_code=404, detail="No matching benchmark report is available")
+        try:
+            passed, reasons = evaluate_saved_quality_gate(
+                report,
+                min_pass_rate=request.min_pass_rate,
+                max_failures=request.max_failures,
+                fail_on_warning=request.fail_on_warning,
+                category_thresholds=request.category_thresholds,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        return {
+            "run_id": report["run_id"],
+            "passed": passed,
+            "reasons": list(reasons),
+            "category_thresholds": request.category_thresholds,
         }
 
     @app.get("/api/runs/latest")
