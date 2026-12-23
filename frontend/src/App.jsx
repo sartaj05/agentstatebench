@@ -245,6 +245,7 @@ function App() {
           <a className="nav-link active" href="#overview">Overview</a>
           <a className="nav-link" href="#scenarios">Scenarios</a>
           <a className="nav-link" href="#security-overview">Security</a>
+          <a className="nav-link" href="#performance-overview">Performance</a>
           <a className="nav-link" href="#history">History</a>
         </nav>
         <div className="sidebar-note">
@@ -330,6 +331,12 @@ function App() {
           <div className="panel-heading"><div><p className="eyebrow">Security posture</p><h3>Permissions & tools</h3></div><span className={`result ${securityComparisons.length === securityPassed ? "pass" : "fail"}`}>{securityComparisons.length === securityPassed ? "Protected" : "Review"}</span></div>
           <div className="security-stats"><div><span>Checks</span><strong>{securityComparisons.length}</strong></div><div><span>Passed</span><strong className="success">{securityPassed}</strong></div><div><span>Failed</span><strong className={securityComparisons.length - securityPassed ? "danger" : "success"}>{securityComparisons.length - securityPassed}</strong></div><div><span>Issues</span><strong className={securityIssues ? "danger" : "success"}>{securityIssues}</strong></div></div>
           <div className="security-categories">{["permissions", "tools"].map((category) => { const checks = securityComparisons.filter((comparison) => comparison.category === category); const passed = checks.filter((comparison) => comparison.passed).length; const rate = checks.length ? Math.round((passed / checks.length) * 100) : 0; return <div className="security-category" key={category}><span>{category}</span><div className="progress-track"><span style={{ width: `${rate}%` }} /></div><strong>{checks.length ? `${rate}%` : "—"}</strong></div>; })}</div>
+        </section>
+
+        <section id="performance-overview" className="panel performance-panel">
+          <div className="panel-heading"><div><p className="eyebrow">Performance analysis</p><h3>Latency & workload</h3></div><span className="trend-chip">p95</span></div>
+          <div className="performance-stats"><div><span>Source p95</span><strong>{formatNumber(rawReport.metrics?.source_p95_latency_ms, "ms")}</strong></div><div><span>Target p95</span><strong className="success">{formatNumber(rawReport.metrics?.target_p95_latency_ms, "ms")}</strong></div><div><span>Target average</span><strong>{formatNumber(rawReport.metrics?.target_average_latency_ms, "ms")}</strong></div><div><span>Run duration</span><strong>{formatNumber(rawReport.duration_ms, "ms")}</strong></div><div><span>Source tokens</span><strong>{formatNumber(rawReport.metrics?.source_total_tokens)}</strong></div><div><span>Target tokens</span><strong>{formatNumber(rawReport.metrics?.target_total_tokens)}</strong></div></div>
+          <div className="latency-bars"><div className="latency-bar-row"><span>Source p95</span><div className="progress-track"><span style={{ width: `${Math.min((Number(rawReport.metrics?.source_p95_latency_ms || 0) / Math.max(Number(rawReport.metrics?.source_p95_latency_ms || 0), Number(rawReport.metrics?.target_p95_latency_ms || 0), 1)) * 100, 100)}%` }} /></div><strong>{formatNumber(rawReport.metrics?.source_p95_latency_ms, "ms")}</strong></div><div className="latency-bar-row"><span>Target p95</span><div className="progress-track"><span className="target-bar" style={{ width: `${Math.min((Number(rawReport.metrics?.target_p95_latency_ms || 0) / Math.max(Number(rawReport.metrics?.source_p95_latency_ms || 0), Number(rawReport.metrics?.target_p95_latency_ms || 0), 1)) * 100, 100)}%` }} /></div><strong>{formatNumber(rawReport.metrics?.target_p95_latency_ms, "ms")}</strong></div></div>
         </section>
 
         <section className="content-grid detail-grid">
