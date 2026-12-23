@@ -215,9 +215,13 @@ strictness checks run.
 Run tests and linting:
 
 ```powershell
-python -m pytest
+python -m pytest -m "not integration"
 ruff check .
 ```
+
+The default test suite is fully offline. Optional live adapter checks are marked
+`integration`; see [`docs/testing.md`](docs/testing.md) for the required environment
+variables and explicit command.
 
 Run the complete local verification workflow, including the isolated demo:
 
