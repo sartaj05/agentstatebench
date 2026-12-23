@@ -354,6 +354,18 @@ function App() {
     }
   }
 
+  async function loadRunById(runId) {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/runs/${runId}`);
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.detail || `Run request failed (${response.status})`);
+      applyReport(payload, `Run ${runId.slice(0, 8)}`);
+      setError("");
+    } catch (loadError) {
+      setError(`Could not load run: ${loadError.message}`);
+    }
+  }
+
   function downloadReport() {
     const reportName = `${(rawReport.project || "agentstatebench-report").toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${rawReport.run_id || "latest"}.json`;
     const blob = new Blob([JSON.stringify(rawReport, null, 2)], { type: "application/json" });
@@ -603,6 +615,7 @@ function App() {
             <div className="trend-card"><div className="trend-card-heading"><span>Pass rate</span><strong>{formatNumber((history.trends?.pass_rate?.latest ?? 0) * 100, "%")}</strong></div><TrendBars entries={history.entries} valueKey="pass_rate" tone="pass" formatValue={(value) => formatNumber(value * 100, "%")} /></div>
             <div className="trend-card"><div className="trend-card-heading"><span>Target p95 latency</span><strong>{formatNumber(history.trends?.latency_ms?.target_p95?.latest, "ms")}</strong></div><TrendBars entries={history.entries} valueKey="target_p95_latency_ms" tone="latency" formatValue={(value) => formatNumber(value, "ms")} /></div>
           </div>
+          <div className="recent-runs"><div className="recent-runs-heading"><span>Recent runs</span><small>Select a run to reopen its report</small></div>{history.entries.length ? history.entries.slice().reverse().map((entry) => <div className="recent-run" key={entry.run_id}><div><strong>{entry.run_id.slice(0, 12)}</strong><small>{entry.status} · {formatNumber(entry.pass_rate * 100, "%")} · {entry.finished_at}</small></div><button className="button secondary compact" onClick={() => loadRunById(entry.run_id)}>Load</button></div>) : <div className="trend-empty">No API runs yet.</div>}</div>
         </section>
         {isDetailOpen && selected && <div className="drawer-backdrop" onClick={() => setIsDetailOpen(false)}>
           <aside className="detail-drawer" role="dialog" aria-modal="true" aria-label={`Details for ${selected.scenario_id}`} onClick={(event) => event.stopPropagation()}>
