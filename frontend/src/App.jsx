@@ -40,6 +40,7 @@ function App() {
   const [error, setError] = useState("");
   const [isRunning, setIsRunning] = useState(false);
   const [runProgress, setRunProgress] = useState({ progress: 0, currentScenario: "" });
+  const [isLoadingReport, setIsLoadingReport] = useState(false);
   const fileInput = useRef(null);
   const selected = report.comparisons?.find((item) => item.scenario_id === selectedId);
   const issueCount = report.issues?.total ?? 0;
@@ -57,6 +58,15 @@ function App() {
     [issueCount, report],
   );
 
+  function applyReport(parsed, sourceName) {
+    if (!parsed.summary || !Array.isArray(parsed.comparisons)) {
+      throw new Error("This is not an AgentStateBench report.");
+    }
+    setReport(parsed);
+    setSelectedId(parsed.comparisons[0]?.scenario_id ?? "");
+    setFileName(sourceName);
+  }
+
   function loadReport(event) {
     const file = event.target.files?.[0];
     if (!file) return;
@@ -64,18 +74,30 @@ function App() {
     reader.onload = () => {
       try {
         const parsed = JSON.parse(reader.result);
-        if (!parsed.summary || !Array.isArray(parsed.comparisons)) {
-          throw new Error("This file is not an AgentStateBench report.");
-        }
-        setReport(parsed);
-        setSelectedId(parsed.comparisons[0]?.scenario_id ?? "");
-        setFileName(file.name);
+        applyReport(parsed, file.name);
         setError("");
       } catch (parseError) {
         setError(parseError.message);
       }
     };
     reader.readAsText(file);
+  }
+
+  async function loadLatestReport() {
+    setIsLoadingReport(true);
+    setError("");
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/runs/latest`);
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(payload.detail || `Report request failed (${response.status})`);
+      }
+      applyReport(payload, "Latest API report");
+    } catch (loadError) {
+      setError(`Could not load latest report: ${loadError.message}`);
+    } finally {
+      setIsLoadingReport(false);
+    }
   }
 
   async function runBenchmark() {
@@ -155,6 +177,9 @@ function App() {
               {isRunning ? `Running ${runProgress.progress}%` : "Run benchmark"}
             </button>
             <span className={`status-badge ${isRunning ? "running" : status}`}><span className="status-dot" />{isRunning ? "running" : status}</span>
+            <button className="button secondary" disabled={isLoadingReport || isRunning} onClick={loadLatestReport}>
+              {isLoadingReport ? "Loading..." : "Load latest"}
+            </button>
             <button className="button primary" onClick={() => fileInput.current?.click()}>
               Load report JSON
             </button>
