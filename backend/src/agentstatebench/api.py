@@ -17,6 +17,7 @@ from pydantic import BaseModel, Field
 from . import __version__
 from .adapters.factory import build_adapter
 from .config import load_config, select_scenarios
+from .reporting.history import summarize_trends
 from .runner import BenchmarkRunner
 
 _BACKEND_ROOT = Path(__file__).resolve().parents[2]
@@ -147,6 +148,8 @@ def _run_summary(report: dict[str, Any]) -> dict[str, Any]:
         "duration_ms": report["duration_ms"],
         "summary": report["summary"],
         "pass_rate": report["pass_rate"],
+        "source_p95_latency_ms": report.get("metrics", {}).get("source_p95_latency_ms", 0),
+        "target_p95_latency_ms": report.get("metrics", {}).get("target_p95_latency_ms", 0),
     }
 
 
@@ -318,6 +321,14 @@ def create_app(config_path: str | Path | None = None) -> FastAPI:
     def list_runs(limit: int = Query(default=10, ge=1, le=100)) -> dict[str, Any]:
         reports = state.list_reports(limit)
         return {"count": len(reports), "runs": [_run_summary(report) for report in reports]}
+
+    @app.get("/api/history")
+    def history(limit: int = Query(default=20, ge=1, le=100)) -> dict[str, Any]:
+        reports = list(reversed(state.list_reports(limit)))
+        return {
+            "entries": [_run_summary(report) for report in reports],
+            "trends": summarize_trends(reports),
+        }
 
     @app.get("/api/runs/latest")
     def latest_run() -> dict[str, Any]:

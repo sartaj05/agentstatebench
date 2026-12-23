@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "";
 
@@ -33,6 +33,21 @@ function formatNumber(value, suffix = "") {
   return `${Number.isInteger(number) ? number : number.toFixed(2)}${suffix}`;
 }
 
+function TrendBars({ entries, valueKey, tone, formatValue }) {
+  const values = entries.map((entry) => Number(entry[valueKey] ?? 0));
+  const maximum = Math.max(...values, 1);
+  if (!entries.length) {
+    return <div className="trend-empty">Run benchmarks to build this trend.</div>;
+  }
+  return <div className="trend-bars">
+    {entries.map((entry, index) => <div className="trend-bar" key={`${entry.run_id}-${valueKey}`} title={formatValue(values[index])}>
+      <div className="trend-bar-track"><span className={tone} style={{ height: `${Math.max((values[index] / maximum) * 100, 6)}%` }} /></div>
+      <strong>{formatValue(values[index])}</strong>
+      <small>{entry.run_id.slice(0, 8)}</small>
+    </div>)}
+  </div>;
+}
+
 function App() {
   const [report, setReport] = useState(demoReport);
   const [selectedId, setSelectedId] = useState(demoReport.comparisons[0].scenario_id);
@@ -41,10 +56,28 @@ function App() {
   const [isRunning, setIsRunning] = useState(false);
   const [runProgress, setRunProgress] = useState({ progress: 0, currentScenario: "" });
   const [isLoadingReport, setIsLoadingReport] = useState(false);
+  const [history, setHistory] = useState({ entries: [], trends: { runs: 0 } });
   const fileInput = useRef(null);
   const selected = report.comparisons?.find((item) => item.scenario_id === selectedId);
   const issueCount = report.issues?.total ?? 0;
   const status = report.status === "passed" ? "passed" : "failed";
+
+  async function loadHistory(silent = false) {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/history`);
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(payload.detail || `History request failed (${response.status})`);
+      }
+      setHistory(payload);
+    } catch (historyError) {
+      if (!silent) setError(`Could not load history: ${historyError.message}`);
+    }
+  }
+
+  useEffect(() => {
+    loadHistory(true);
+  }, []);
 
   const cards = useMemo(
     () => [
@@ -93,6 +126,7 @@ function App() {
         throw new Error(payload.detail || `Report request failed (${response.status})`);
       }
       applyReport(payload, "Latest API report");
+      await loadHistory(true);
     } catch (loadError) {
       setError(`Could not load latest report: ${loadError.message}`);
     } finally {
@@ -138,6 +172,7 @@ function App() {
       setReport(job.report);
       setSelectedId(job.report.comparisons[0]?.scenario_id ?? "");
       setFileName("Latest API run");
+      await loadHistory(true);
     } catch (runError) {
       setError(`Could not run benchmark: ${runError.message}`);
     } finally {
@@ -215,7 +250,7 @@ function App() {
             </div>
           </article>
 
-          <article id="history" className="panel latency-panel">
+          <article id="performance" className="panel latency-panel">
             <div className="panel-heading"><div><p className="eyebrow">Performance</p><h3>Latency snapshot</h3></div><span className="trend-chip">p95</span></div>
             <div className="latency-main">{formatNumber(report.metrics?.target_p95_latency_ms, "ms")}</div>
             <p className="subtle">Target p95 latency</p>
@@ -236,6 +271,14 @@ function App() {
           <article id="security" className="panel issue-panel"><div className="panel-heading"><div><p className="eyebrow">Diagnostics</p><h3>Structured issues</h3></div><span className={`issue-count ${issueCount ? "has-issues" : ""}`}>{issueCount}</span></div>{issueCount ? <div className="issue-list">{(report.comparisons || []).flatMap((comparison) => (comparison.issues || []).map((issue) => <div className="issue" key={`${comparison.scenario_id}-${issue.code}`}><span className={`severity ${issue.severity}`}>{issue.severity}</span><div><strong>{issue.code}</strong><p>{issue.message}</p></div></div>))}</div> : <div className="empty-state"><span>✓</span><div><strong>Clean run</strong><p>No structured issues were reported.</p></div></div>}</article>
         </section>
         <footer>AgentStateBench UI · React frontend for local benchmark reports</footer>
+        <section id="history" className="panel trends-panel">
+          <div className="panel-heading"><div><p className="eyebrow">History</p><h3>Run trends</h3></div><button className="button secondary compact" onClick={() => loadHistory(false)}>Refresh</button></div>
+          <p className="subtle trend-summary">{history.trends?.runs ?? 0} run{history.trends?.runs === 1 ? "" : "s"} in this API session</p>
+          <div className="trend-grid">
+            <div className="trend-card"><div className="trend-card-heading"><span>Pass rate</span><strong>{formatNumber((history.trends?.pass_rate?.latest ?? 0) * 100, "%")}</strong></div><TrendBars entries={history.entries} valueKey="pass_rate" tone="pass" formatValue={(value) => formatNumber(value * 100, "%")} /></div>
+            <div className="trend-card"><div className="trend-card-heading"><span>Target p95 latency</span><strong>{formatNumber(history.trends?.latency_ms?.target_p95?.latest, "ms")}</strong></div><TrendBars entries={history.entries} valueKey="target_p95_latency_ms" tone="latency" formatValue={(value) => formatNumber(value, "ms")} /></div>
+          </div>
+        </section>
       </main>
     </div>
   );

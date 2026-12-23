@@ -94,3 +94,17 @@ def test_background_run_job_reports_progress_and_result() -> None:
     assert job["status"] == "completed"
     assert job["progress"] == 100
     assert job["report"]["summary"] == {"total": 1, "passed": 1, "failed": 0}
+
+
+def test_history_returns_entries_and_trends() -> None:
+    client = TestClient(create_app("examples/local-benchmark.json"))
+    client.post("/api/runs", json={"scenario_ids": ["memory-recall"]})
+    client.post("/api/runs", json={"scenario_ids": ["behavior-echo"]})
+
+    response = client.get("/api/history")
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert len(payload["entries"]) == 2
+    assert payload["trends"]["runs"] == 2
+    assert payload["trends"]["pass_rate"]["latest"] == 1.0

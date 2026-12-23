@@ -31,6 +31,7 @@ The service listens on `http://127.0.0.1:8000` by default. Useful endpoints:
 - `POST /api/runs/jobs` - start a background benchmark job
 - `GET /api/runs/jobs/{job_id}` - poll job progress and retrieve its report
 - `GET /api/runs` - list reports from the current API process
+- `GET /api/history` - return run history with pass-rate and latency trends
 - `GET /api/runs/{run_id}` - retrieve one report
 
 Use `--config path/to/benchmark.json` or `AGENTSTATEBENCH_CONFIG` to select a default
