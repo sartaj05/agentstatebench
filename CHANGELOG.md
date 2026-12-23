@@ -19,6 +19,29 @@ All notable changes to AgentStateBench are documented here.
 - Added stdout report streaming, duration and pass-rate fields, performance summaries, and
   pass-rate history columns.
 
+## 0.1.1 - 2026-12-23
+
+### Added
+
+- Synchronized project status documentation and added the one-command `agentstatebench demo`
+  workflow.
+- Added PowerShell/Linux verification helpers, package build validation, and a GitHub Release
+  workflow for PyPI trusted publishing.
+- Added the adapter implementation guide, reusable adapter contract tests, an OpenAI-compatible
+  adapter, and a SQLite-backed agent example.
+- Added formal scenario/report schemas, improved HTML reports, history trends, and category
+  quality gates.
+- Added permission-escalation and forbidden-tool security scenarios plus a repeatable performance
+  workload fixture.
+- Separated offline tests from optional integration tests and improved contributor onboarding
+  with architecture diagrams.
+
+### Security and compatibility
+
+- Added safe default redaction for sensitive-looking memory keys and matching values in report
+  output and issue messages.
+- Added report validation against the packaged report schema and documented the adapter contract.
+
 ## 0.1.0
 
 - Initial local benchmark runner with mock and SQLite-backed memory adapters.

@@ -17,6 +17,9 @@ comparison rules, configuration validation, CLI commands, multiple report format
 baseline and history workflows, quality gates, state fingerprints, retries, scenario
 isolation, and report validation.
 
+Version `0.1.1` is prepared with a documented release checklist; publication still requires
+the repository’s GitHub trusted publisher and PyPI project configuration.
+
 The built-in OpenAI-compatible adapter and a SQLite-backed agent example are available.
 The shipped security benchmark covers permission escalation and forbidden tool exposure.
 Other provider and framework integrations are not implemented yet. They should be added
