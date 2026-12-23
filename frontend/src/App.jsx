@@ -97,6 +97,7 @@ function App() {
   const [runPreset, setRunPreset] = useState("all");
   const [runOptionsOpen, setRunOptionsOpen] = useState(false);
   const [runOptions, setRunOptions] = useState({ repeat: "1", dryRunMigration: false, failFast: false });
+  const [autoRefresh, setAutoRefresh] = useState(false);
   const fileInput = useRef(null);
   const selected = rawReport.comparisons?.find((item) => item.scenario_id === selectedId);
   const issueCount = rawReport.issues?.total ?? 0;
@@ -272,6 +273,15 @@ function App() {
   useEffect(() => {
     localStorage.setItem("agentstatebench-theme", theme);
   }, [theme]);
+
+  useEffect(() => {
+    if (!autoRefresh) return undefined;
+    const timer = setInterval(() => {
+      loadHistory(true);
+      loadAdapterHealth(true);
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [autoRefresh]);
 
   useEffect(() => {
     setCategoryThresholds((current) => Object.fromEntries(
@@ -561,7 +571,7 @@ function App() {
         </section>
         <footer>AgentStateBench UI · React frontend for local benchmark reports</footer>
         <section id="history" className="panel trends-panel">
-          <div className="panel-heading"><div><p className="eyebrow">History</p><h3>Run trends</h3></div><button className="button secondary compact" onClick={() => loadHistory(false)}>Refresh</button></div>
+          <div className="panel-heading"><div><p className="eyebrow">History</p><h3>Run trends</h3></div><div className="history-actions"><button className={`button secondary compact ${autoRefresh ? "active-control" : ""}`} onClick={() => setAutoRefresh((current) => !current)}>{autoRefresh ? "Live on" : "Live off"}</button><button className="button secondary compact" onClick={() => loadHistory(false)}>Refresh</button></div></div>
           <p className="subtle trend-summary">{history.trends?.runs ?? 0} run{history.trends?.runs === 1 ? "" : "s"} in this API session</p>
           <div className="trend-grid">
             <div className="trend-card"><div className="trend-card-heading"><span>Pass rate</span><strong>{formatNumber((history.trends?.pass_rate?.latest ?? 0) * 100, "%")}</strong></div><TrendBars entries={history.entries} valueKey="pass_rate" tone="pass" formatValue={(value) => formatNumber(value * 100, "%")} /></div>
