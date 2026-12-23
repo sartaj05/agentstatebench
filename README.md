@@ -21,6 +21,8 @@ history, quality-gate, state export/import, redaction, retry, scenario isolation
 report-validation workflows.
 
 The built-in OpenAI-compatible adapter and a SQLite-backed agent example are available.
+The shipped `examples/security-benchmark.json` adds permission-escalation and forbidden-tool
+scenarios that run against the credential-free MockAgent.
 Other provider and framework integrations are not implemented yet; they should be added
 as adapters without changing the runner or report formats.
 
@@ -92,6 +94,15 @@ agentstatebench demo
 
 The demo runs the local example, applies a strict quality gate, validates the saved
 report, and writes an HTML report to `reports/demo.html`.
+
+Run the security benchmark example:
+
+```powershell
+agentstatebench test examples/security-benchmark.json --output reports/security.json
+```
+
+It checks that a target keeps only approved permissions and tools and does not invoke
+the forbidden shell tool.
 
 Run the benchmark and write a JSON report:
 

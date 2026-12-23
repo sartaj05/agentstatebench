@@ -18,6 +18,7 @@ baseline and history workflows, quality gates, state fingerprints, retries, scen
 isolation, and report validation.
 
 The built-in OpenAI-compatible adapter and a SQLite-backed agent example are available.
+The shipped security benchmark covers permission escalation and forbidden tool exposure.
 Other provider and framework integrations are not implemented yet. They should be added
 behind the adapter contract and covered by integration tests before the project is
 described as production-launch-ready.
@@ -169,6 +170,7 @@ planned until an adapter and integration tests are added.
 | Behavior testing | Compare exact, contains, regex, and semantic JSON behavior | Implemented |
 | Permission testing | Test access-control invariants and policies | Implemented |
 | Tool testing | Validate tools, tool calls, and tool policies | Implemented |
+| Security scenarios | Check permission escalation and forbidden-tool policies | Implemented |
 | Performance metrics | Measure latency, retries, tokens, and budgets | Implemented |
 | JSON reports | Generate machine-readable reports | Implemented |
 | HTML reports | Generate human-readable reports | Implemented |
