@@ -174,6 +174,21 @@ python -m pytest
 ruff check .
 ```
 
+Run the complete local verification workflow, including the isolated demo:
+
+```powershell
+./scripts/verify.ps1
+```
+
+On Linux or macOS:
+
+```bash
+./scripts/verify.sh
+```
+
+Pass `-Coverage` to the PowerShell script or `--coverage` to the shell script to include
+the coverage report. Use `-SkipDemo` or `--skip-demo` when only linting and tests are needed.
+
 To integrate a real agent, implement the `AgentAdapter` protocol in `src/agentstatebench/adapters/` and extend the adapter factory. See [docs/architecture.md](docs/architecture.md).
 
 CI runs the local example benchmark and uploads JSON, JUnit, and history reports as build artifacts.
