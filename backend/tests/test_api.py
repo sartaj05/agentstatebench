@@ -42,6 +42,18 @@ def test_adapter_health_reports_source_and_target() -> None:
     assert payload["adapters"]["target"]["status"] == "healthy"
 
 
+def test_workspace_label_can_be_read_and_updated() -> None:
+    client = TestClient(create_app("examples/local-benchmark.json"))
+
+    initial = client.get("/api/workspace")
+    updated = client.put("/api/workspace", json={"name": "Interview workspace"})
+
+    assert initial.status_code == 200
+    assert initial.json()["project"] == "AgentStateBench local demo"
+    assert updated.json() == {"name": "Interview workspace"}
+    assert client.get("/api/workspace").json()["name"] == "Interview workspace"
+
+
 def test_scenarios_support_category_filters() -> None:
     client = TestClient(create_app("examples/local-benchmark.json"))
 

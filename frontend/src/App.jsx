@@ -86,6 +86,8 @@ function App() {
   const [categoryThresholds, setCategoryThresholds] = useState({});
   const [qualityGate, setQualityGate] = useState(null);
   const [adapterHealth, setAdapterHealth] = useState(null);
+  const [workspace, setWorkspace] = useState({ name: "AgentStateBench local" });
+  const [workspaceDraft, setWorkspaceDraft] = useState("");
   const [theme, setTheme] = useState(() => localStorage.getItem("agentstatebench-theme") || "dark");
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const fileInput = useRef(null);
@@ -159,6 +161,31 @@ function App() {
     }
   }
 
+  async function loadWorkspace() {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/workspace`);
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.detail || "Workspace request failed");
+      setWorkspace(payload);
+      setWorkspaceDraft(payload.name || "");
+    } catch {
+      setWorkspaceDraft((current) => current || workspace.name);
+    }
+  }
+
+  async function saveWorkspace() {
+    const name = workspaceDraft.trim();
+    if (!name) return;
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/workspace`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name }) });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.detail || "Workspace update failed");
+      setWorkspace((current) => ({ ...current, name: payload.name }));
+    } catch (workspaceError) {
+      setError(`Could not save workspace: ${workspaceError.message}`);
+    }
+  }
+
   async function compareRuns() {
     if (!compareRunIds.left || !compareRunIds.right || compareRunIds.left === compareRunIds.right) {
       setError("Select two different benchmark runs to compare.");
@@ -206,6 +233,7 @@ function App() {
   useEffect(() => {
     loadHistory(true);
     loadAdapterHealth(true);
+    loadWorkspace();
   }, []);
 
   useEffect(() => {
@@ -339,6 +367,7 @@ function App() {
           <p className="eyebrow">AgentStateBench</p>
           <h1>Migration cockpit</h1>
         </div>
+        <div className="workspace-control"><span className="eyebrow">Workspace</span><div><input value={workspaceDraft} onChange={(event) => setWorkspaceDraft(event.target.value)} aria-label="Workspace name" /><button className="button secondary compact" onClick={saveWorkspace}>Save</button></div><small>{workspace.project || "Local benchmark project"}</small></div>
         <button className="mobile-nav-toggle" onClick={() => setMobileNavOpen((current) => !current)} aria-expanded={mobileNavOpen}>Menu {mobileNavOpen ? "×" : "☰"}</button>
         <nav>
           {[["Overview", "overview"], ["Scenarios", "scenarios"], ["Security", "security-overview"], ["Performance", "performance-overview"], ["Compare", "compare"], ["Quality gates", "quality-gates"], ["Adapters", "adapter-health"], ["History", "history"]].map(([label, target], index) => <a className={`nav-link ${index === 0 ? "active" : ""}`} href={`#${target}`} onClick={() => setMobileNavOpen(false)} key={target}>{label}</a>)}

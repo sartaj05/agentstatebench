@@ -55,6 +55,12 @@ class QualityGateRequest(BaseModel):
     category_thresholds: dict[str, float] = Field(default_factory=dict)
 
 
+class WorkspaceRequest(BaseModel):
+    """Workspace label used by the local dashboard session."""
+
+    name: str = Field(min_length=1, max_length=100)
+
+
 @dataclass
 class RunJob:
     """State for one background benchmark run."""
@@ -86,6 +92,7 @@ class ApiState:
     reports: dict[str, dict[str, Any]] = field(default_factory=dict)
     report_order: list[str] = field(default_factory=list)
     jobs: dict[str, RunJob] = field(default_factory=dict)
+    workspace_name: str = ""
     lock: Lock = field(default_factory=Lock)
 
     def remember(self, report: dict[str, Any]) -> None:
@@ -238,6 +245,21 @@ def create_app(config_path: str | Path | None = None) -> FastAPI:
             "config_path": str(state.config_path),
             "latest_run_id": latest["run_id"] if latest else None,
         }
+
+    @app.get("/api/workspace")
+    def workspace() -> dict[str, Any]:
+        _, benchmark_config = _load_requested_config(None, state)
+        return {
+            "name": state.workspace_name or benchmark_config.project,
+            "project": benchmark_config.project,
+            "config_path": str(state.config_path),
+            "scenario_count": len(benchmark_config.scenarios),
+        }
+
+    @app.put("/api/workspace")
+    def update_workspace(request: WorkspaceRequest) -> dict[str, Any]:
+        state.workspace_name = request.name.strip()
+        return {"name": state.workspace_name}
 
     @app.get("/api/config")
     def config() -> dict[str, Any]:

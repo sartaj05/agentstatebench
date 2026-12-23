@@ -16,6 +16,7 @@ nav { display: grid; gap: 7px; margin-top: 14px; }
 .nav-link.active { box-shadow: inset 2px 0 #63e6be; }
 .sidebar-note { display: flex; gap: 9px; align-items: flex-start; border: 1px solid #1d3851; border-radius: 12px; margin-top: auto; padding: 12px; color: #b5c8e2; font-size: 11px; }
 .mobile-nav-toggle { background: #17304b; border: 1px solid #2d5a7d; border-radius: 8px; color: #b9d8f5; cursor: pointer; display: none; font-size: 12px; padding: 9px 11px; }
+.workspace-control { border: 1px solid #1d3851; border-radius: 10px; padding: 10px; }.workspace-control > div { display: flex; gap: 6px; }.workspace-control input { background: #081322; border: 1px solid #24415f; border-radius: 6px; color: #d3e3f6; font-size: 11px; min-width: 0; padding: 7px; width: 100%; }.workspace-control small { color: #6f88a8; display: block; font-size: 9px; margin-top: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sidebar-note small { color: #6f88a8; display: block; margin-top: 4px; }
 .pulse-dot, .status-dot { background: #63e6be; border-radius: 50%; display: inline-block; height: 7px; margin-top: 4px; width: 7px; box-shadow: 0 0 0 4px #63e6be1c; }
 .main-content { flex: 1; min-width: 0; padding: 34px 42px 24px; width: 100%; }
