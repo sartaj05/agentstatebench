@@ -94,6 +94,8 @@ function App() {
   const [theme, setTheme] = useState(() => localStorage.getItem("agentstatebench-theme") || "dark");
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [runPreset, setRunPreset] = useState("all");
+  const [runOptionsOpen, setRunOptionsOpen] = useState(false);
+  const [runOptions, setRunOptions] = useState({ repeat: "1", dryRunMigration: false, failFast: false });
   const fileInput = useRef(null);
   const selected = rawReport.comparisons?.find((item) => item.scenario_id === selectedId);
   const issueCount = rawReport.issues?.total ?? 0;
@@ -358,7 +360,7 @@ function App() {
       const response = await fetch(`${API_BASE_URL}/api/runs/jobs`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ category: runPreset === "all" ? null : runPreset }),
+        body: JSON.stringify({ category: runPreset === "all" ? null : runPreset, repeat: Number(runOptions.repeat), dry_run_migration: runOptions.dryRunMigration, fail_fast: runOptions.failFast }),
       });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) {
@@ -424,6 +426,7 @@ function App() {
           </div>
           <div className="topbar-actions">
             <select className="run-preset" value={runPreset} onChange={(event) => setRunPreset(event.target.value)} disabled={isRunning} aria-label="Run preset"><option value="all">All scenarios</option><option value="memory">Memory</option><option value="behavior">Behavior</option><option value="permissions">Security</option><option value="tools">Tools</option><option value="performance">Performance</option></select>
+            <button className="button secondary" onClick={() => setRunOptionsOpen((current) => !current)}>Options</button>
             <button className="button secondary" disabled={isRunning} onClick={runBenchmark}>
               {isRunning ? `Running ${runProgress.progress}%` : "Run benchmark"}
             </button>
@@ -439,6 +442,8 @@ function App() {
             <input ref={fileInput} type="file" accept="application/json" hidden onChange={loadReport} />
           </div>
         </header>
+
+        {runOptionsOpen && <div className="run-options"><label>Repeat<input type="number" min="1" max="20" value={runOptions.repeat} onChange={(event) => setRunOptions((current) => ({ ...current, repeat: event.target.value }))} /></label><label className="checkbox-label"><input type="checkbox" checked={runOptions.dryRunMigration} onChange={(event) => setRunOptions((current) => ({ ...current, dryRunMigration: event.target.checked }))} /> Dry-run migration</label><label className="checkbox-label"><input type="checkbox" checked={runOptions.failFast} onChange={(event) => setRunOptions((current) => ({ ...current, failFast: event.target.checked }))} /> Fail fast</label></div>}
 
         {error && <div className="alert">{error}</div>}
         {isRunning && <div className="run-progress" role="status" aria-live="polite">
