@@ -174,7 +174,7 @@ planned until an adapter and integration tests are added.
 | HTML reports | Generate human-readable reports | Implemented |
 | CI integration | Run tests, quality gates, and report artifacts in GitHub Actions | Implemented |
 | Local execution | Run deterministic tests without paid cloud services | Implemented |
-| Baselines and history | Compare regressions, archive runs, and summarize pass-rate and p95 latency trends | Implemented |
+| Baselines and history | Compare regressions, archive runs, summarize trends, and enforce category thresholds | Implemented |
 | State export and redaction | Export selected state and redact sensitive memory values | Implemented |
 
 ---
@@ -387,9 +387,9 @@ agentstatebench report
 ```
 
 These commands are implemented and exercised by the test suite and CI workflow. The
-complete CLI also includes `doctor`, `list`, `validate-report`, `compare`, `quality`,
-`history` (including pass-rate and latency trends), `export-state`, and `import-state`
-commands.
+complete CLI also includes `doctor`, `list`, `validate-report`, `compare`, `quality`
+(including category thresholds), `history` (including pass-rate and latency trends),
+`export-state`, and `import-state` commands.
 
 ---
 
@@ -458,7 +458,7 @@ This is an example report, not a real benchmark result.
 - [x] Python package, configuration validation, CLI, local MockAgent, runner, and reports.
 - [x] Selective memory migration and permission/tool comparison policies.
 - [x] Exact, contains, regex, semantic JSON, retry, isolation, and performance checks.
-- [x] Baselines, history trend summaries, quality gates, state fingerprints, redaction, and report validation.
+- [x] Baselines, history trends, category quality gates, state fingerprints, redaction, and report validation.
 - [x] JSON, JSONL, CSV, HTML, Markdown, JUnit, and terminal reporting.
 
 ### Next implementation milestones

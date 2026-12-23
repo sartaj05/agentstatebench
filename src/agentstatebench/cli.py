@@ -29,6 +29,25 @@ from .reporting.validation import validate_report
 from .runner import BenchmarkRunner
 
 
+def _parse_category_thresholds(values: Sequence[str]) -> dict[str, float]:
+    thresholds: dict[str, float] = {}
+    for value in values:
+        category, separator, threshold_text = value.partition("=")
+        category = category.strip()
+        if not separator or not category or not threshold_text.strip():
+            raise ValueError(
+                f"category threshold must use CATEGORY=RATE syntax: {value!r}"
+            )
+        try:
+            threshold = float(threshold_text)
+        except ValueError as exc:
+            raise ValueError(f"invalid category threshold: {value!r}") from exc
+        if not 0 <= threshold <= 1:
+            raise ValueError(f"category threshold for {category!r} must be between 0 and 1")
+        thresholds[category] = threshold
+    return thresholds
+
+
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="agentstatebench",
@@ -115,6 +134,14 @@ def _parser() -> argparse.ArgumentParser:
         "--fail-on-warning",
         action="store_true",
         help="fail the quality gate when warning issues are present",
+    )
+    test_parser.add_argument(
+        "--category-threshold",
+        dest="category_thresholds",
+        action="append",
+        default=[],
+        metavar="CATEGORY=RATE",
+        help="require this minimum pass rate for a category; repeat as needed",
     )
     test_parser.add_argument(
         "--dry-run-migration",
@@ -225,6 +252,14 @@ def _parser() -> argparse.ArgumentParser:
         "--format", choices=("text", "json", "jsonl", "csv", "markdown"), default="text"
     )
     compare_parser.add_argument("--fail-on-regression", action="store_true")
+    compare_parser.add_argument(
+        "--category-threshold",
+        dest="category_thresholds",
+        action="append",
+        default=[],
+        metavar="CATEGORY=RATE",
+        help="require this minimum current pass rate for a category; repeat as needed",
+    )
 
     state_parser = subparsers.add_parser(
         "export-state", help="export configured adapter state as JSON"
@@ -260,6 +295,14 @@ def _parser() -> argparse.ArgumentParser:
     quality_parser.add_argument("--min-pass-rate", type=float)
     quality_parser.add_argument("--max-failures", type=int)
     quality_parser.add_argument("--fail-on-warning", action="store_true")
+    quality_parser.add_argument(
+        "--category-threshold",
+        dest="category_thresholds",
+        action="append",
+        default=[],
+        metavar="CATEGORY=RATE",
+        help="require this minimum pass rate for a category; repeat as needed",
+    )
     quality_parser.add_argument("--format", choices=("text", "json", "csv"), default="text")
 
     history_parser = subparsers.add_parser("history", help="list archived benchmark reports")
@@ -395,6 +438,7 @@ def _list(args: argparse.Namespace) -> int:
 
 
 def _test(args: argparse.Namespace) -> int:
+    category_thresholds = _parse_category_thresholds(args.category_thresholds)
     config = load_config(args.path)
     scenarios = select_scenarios(
         config.scenarios,
@@ -434,9 +478,13 @@ def _test(args: argparse.Namespace) -> int:
         min_pass_rate=args.min_pass_rate,
         max_failures=args.max_failures,
         fail_on_warning=args.fail_on_warning,
+        category_thresholds=category_thresholds,
     )
     gate_requested = (
-        args.min_pass_rate is not None or args.max_failures is not None or args.fail_on_warning
+        args.min_pass_rate is not None
+        or args.max_failures is not None
+        or args.fail_on_warning
+        or bool(category_thresholds)
     )
     baseline_comparison = None
     if args.baseline:
@@ -448,7 +496,11 @@ def _test(args: argparse.Namespace) -> int:
                     f"No benchmark history found in {args.baseline_history}"
                 )
             baseline_path = history_paths[0]
-        baseline_comparison = compare_baseline(report.to_dict(), read_json_report(baseline_path))
+        baseline_comparison = compare_baseline(
+            report.to_dict(),
+            read_json_report(baseline_path),
+            category_thresholds=category_thresholds,
+        )
     if not args.quiet and not streamed_output:
         report_data = report.to_dict(redact_memory_keys=redact_memory_keys)
         if baseline_comparison is not None:
@@ -457,6 +509,7 @@ def _test(args: argparse.Namespace) -> int:
             report_data["quality_gate"] = {
                 "passed": gate_passed,
                 "reasons": list(gate_reasons),
+                "category_thresholds": category_thresholds,
             }
         if args.format == "json":
             print(json.dumps(report_data, indent=2))
@@ -646,9 +699,11 @@ def _validate_report(args: argparse.Namespace) -> int:
 
 
 def _compare(args: argparse.Namespace) -> int:
+    category_thresholds = _parse_category_thresholds(args.category_thresholds)
     comparison = compare_baseline(
         read_json_report(args.current),
         read_json_report(args.baseline),
+        category_thresholds=category_thresholds,
     )
     if args.format == "json":
         print(json.dumps(comparison, indent=2))
@@ -753,11 +808,13 @@ def _export_state(args: argparse.Namespace) -> int:
 
 def _quality(args: argparse.Namespace) -> int:
     report = read_json_report(args.path)
+    category_thresholds = _parse_category_thresholds(args.category_thresholds)
     passed, reasons = evaluate_saved_quality_gate(
         report,
         min_pass_rate=args.min_pass_rate,
         max_failures=args.max_failures,
         fail_on_warning=args.fail_on_warning,
+        category_thresholds=category_thresholds,
     )
     if args.format == "json":
         print(
@@ -769,6 +826,7 @@ def _quality(args: argparse.Namespace) -> int:
                         "min_pass_rate": args.min_pass_rate,
                         "max_failures": args.max_failures,
                         "fail_on_warning": args.fail_on_warning,
+                        "category_thresholds": category_thresholds,
                     },
                 },
                 indent=2,

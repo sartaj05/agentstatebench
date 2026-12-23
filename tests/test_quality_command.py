@@ -31,5 +31,6 @@ def test_quality_command_evaluates_saved_report(tmp_path, capsys) -> None:
             "min_pass_rate": 1.0,
             "max_failures": None,
             "fail_on_warning": False,
+            "category_thresholds": {},
         },
     }

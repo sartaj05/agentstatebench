@@ -46,6 +46,26 @@ def test_baseline_detects_regressions_and_new_failures() -> None:
     ]
 
 
+def test_baseline_enforces_category_thresholds() -> None:
+    result = compare_baseline(
+        _report("failed", 1, 1, ["two"]),
+        _report("passed", 0, 0, []),
+        category_thresholds={"behavior": 1.0},
+    )
+
+    assert result["passed"] is False
+    assert result["category_gates"] == [
+        {
+            "category": "behavior",
+            "threshold": 1.0,
+            "baseline_pass_rate": 1.0,
+            "current_pass_rate": 0.5,
+            "passed": False,
+        }
+    ]
+    assert "behavior pass rate 0.500 is below required 1.000" in result["regressions"]
+
+
 def test_report_command_can_fail_on_baseline_regression(tmp_path) -> None:
     baseline = tmp_path / "baseline.json"
     current = tmp_path / "current.json"

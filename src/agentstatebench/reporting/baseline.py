@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+from typing import Any
+
 
 def _summary(report: dict) -> dict:
     summary = report.get("summary", {})
@@ -16,7 +19,12 @@ def _summary(report: dict) -> dict:
     }
 
 
-def compare_baseline(current: dict, baseline: dict) -> dict:
+def compare_baseline(
+    current: dict,
+    baseline: dict,
+    *,
+    category_thresholds: Mapping[str, float] | None = None,
+) -> dict:
     """Return regression details for a current report versus a baseline."""
 
     current_summary = _summary(current)
@@ -52,6 +60,38 @@ def compare_baseline(current: dict, baseline: dict) -> dict:
                 f"{category} failures increased from {baseline_failed} to {current_failed}"
             )
 
+    category_gates: list[dict[str, Any]] = []
+    for category, threshold in sorted((category_thresholds or {}).items()):
+        threshold = float(threshold)
+        if not 0 <= threshold <= 1:
+            raise ValueError(f"category threshold for {category!r} must be between 0 and 1")
+        current_summary = current_categories.get(category, {})
+        baseline_summary_for_category = baseline_categories.get(category, {})
+        current_total = int(current_summary.get("total", 0))
+        baseline_total = int(baseline_summary_for_category.get("total", 0))
+        current_rate = (
+            int(current_summary.get("passed", 0)) / current_total if current_total else 0.0
+        )
+        baseline_rate = (
+            int(baseline_summary_for_category.get("passed", 0)) / baseline_total
+            if baseline_total
+            else 0.0
+        )
+        gate_passed = current_rate >= threshold
+        category_gates.append(
+            {
+                "category": category,
+                "threshold": threshold,
+                "baseline_pass_rate": baseline_rate,
+                "current_pass_rate": current_rate,
+                "passed": gate_passed,
+            }
+        )
+        if not gate_passed:
+            regressions.append(
+                f"{category} pass rate {current_rate:.3f} is below required {threshold:.3f}"
+            )
+
     baseline_failed_ids = {
         item.get("scenario_id")
         for item in baseline.get("comparisons", [])
@@ -70,6 +110,7 @@ def compare_baseline(current: dict, baseline: dict) -> dict:
         "new_failures": sorted(current_failed_ids - baseline_failed_ids),
         "fixed_failures": sorted(baseline_failed_ids - current_failed_ids),
         "category_deltas": category_deltas,
+        "category_gates": category_gates,
         "regressions": regressions,
         "passed": not regressions,
     }

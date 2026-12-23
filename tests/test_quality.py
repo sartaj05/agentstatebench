@@ -69,3 +69,18 @@ def test_quality_gate_can_fail_on_warning_issues() -> None:
     assert passed is False
     assert "warning issues present: 1" in reasons
 
+
+def test_quality_gate_can_enforce_category_threshold() -> None:
+    passed, reasons = evaluate_quality_gate(
+        _report_with_permission_drift(),
+        category_thresholds={"permissions": 1.0},
+    )
+
+    assert passed is False
+    assert reasons == ("category permissions pass rate 0.000 is below required 1.000",)
+
+
+def test_quality_gate_validates_category_threshold() -> None:
+    with pytest.raises(ValueError, match="between 0 and 1"):
+        evaluate_quality_gate(_report_with_permission_drift(), category_thresholds={"memory": 1.1})
+

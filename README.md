@@ -112,6 +112,7 @@ agentstatebench report --format csv --output reports/benchmark.csv
 agentstatebench list --format csv
 agentstatebench validate-report reports/benchmark.json --strict
 agentstatebench quality reports/benchmark.json --min-pass-rate 1 --max-failures 0
+agentstatebench quality reports/benchmark.json --category-threshold memory=1.0 --category-threshold behavior=0.95
 agentstatebench quality reports/benchmark.json --format csv
 agentstatebench compare reports/benchmark.json reports/previous.json --fail-on-regression
 agentstatebench export-state agentstatebench.json --output reports/source-state.json
@@ -124,6 +125,11 @@ comparison with `--baseline latest --baseline-history reports/history`.
 
 Saved reports include a unique run ID, pass rate, elapsed duration, latency percentiles,
 retry metrics, and structured issue codes. Use `--output -` to stream a JSON report to stdout.
+
+Use repeated `--category-threshold CATEGORY=RATE` options to require a minimum pass rate
+for individual categories. The same thresholds work with `test`, `quality`, and
+`compare`; a failed category gate is included in the regression reasons and can fail CI
+with `--fail-on-regression`.
 
 The same commands work without installing the console script:
 

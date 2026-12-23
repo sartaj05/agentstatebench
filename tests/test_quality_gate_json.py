@@ -25,4 +25,8 @@ def test_test_json_output_includes_quality_gate_result(tmp_path, capsys) -> None
         == 0
     )
     output = json.loads(capsys.readouterr().out)
-    assert output["quality_gate"] == {"passed": True, "reasons": []}
+    assert output["quality_gate"] == {
+        "passed": True,
+        "reasons": [],
+        "category_thresholds": {},
+    }
