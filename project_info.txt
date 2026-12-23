@@ -461,7 +461,8 @@ This is an example report, not a real benchmark result.
 
 - [ ] Public adapter examples and reusable adapter contract tests.
 - [ ] Real provider and framework adapters, beginning with one optional integration.
-- [ ] Package build and release automation.
+- [x] Package build validation in development dependencies and CI.
+- [ ] Release automation and package publishing.
 - [ ] Scenario and report schemas for external tooling.
 - [ ] Larger integration-scale performance and security benchmarks.
 
@@ -518,6 +519,12 @@ On Linux or macOS:
 
 Pass `-Coverage` to the PowerShell script or `--coverage` to the shell script to include
 the coverage report. Use `-SkipDemo` or `--skip-demo` when only linting and tests are needed.
+
+Validate the source distribution and wheel locally:
+
+```powershell
+python -m build --sdist --wheel
+```
 
 ---
 

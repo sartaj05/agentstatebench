@@ -189,6 +189,12 @@ On Linux or macOS:
 Pass `-Coverage` to the PowerShell script or `--coverage` to the shell script to include
 the coverage report. Use `-SkipDemo` or `--skip-demo` when only linting and tests are needed.
 
+Validate the source distribution and wheel locally:
+
+```powershell
+python -m build --sdist --wheel
+```
+
 To integrate a real agent, implement the `AgentAdapter` protocol in `src/agentstatebench/adapters/` and extend the adapter factory. See [docs/architecture.md](docs/architecture.md).
 
 CI runs the local example benchmark and uploads JSON, JUnit, and history reports as build artifacts.
@@ -207,7 +213,8 @@ CI runs the local example benchmark and uploads JSON, JUnit, and history reports
 
 - [ ] Public adapter examples and reusable adapter contract tests.
 - [ ] Real provider and framework adapters, beginning with one optional integration.
-- [ ] Package build and release automation.
+- [x] Package build validation in development dependencies and CI.
+- [ ] Release automation and package publishing.
 - [ ] Scenario and report schemas for external tooling.
 - [ ] Larger integration-scale performance and security benchmarks.
 
