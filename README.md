@@ -276,6 +276,16 @@ Publishing a GitHub Release starts `.github/workflows/release.yml`, which reruns
 tests, builds the source distribution and wheel, checks the package metadata, and publishes
 the artifacts through PyPI trusted publishing.
 
+## Run with Docker Compose
+
+Build and start the API plus React dashboard together:
+
+```powershell
+docker compose up --build
+```
+
+Open `http://localhost:3000` for the dashboard and `http://localhost:8000/docs` for the API.
+
 ## Roadmap
 
 ### Completed foundation
