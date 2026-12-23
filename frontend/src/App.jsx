@@ -60,6 +60,7 @@ function App() {
   const [scenarioQuery, setScenarioQuery] = useState("");
   const [scenarioCategory, setScenarioCategory] = useState("all");
   const [scenarioStatus, setScenarioStatus] = useState("all");
+  const [isDetailOpen, setIsDetailOpen] = useState(false);
   const fileInput = useRef(null);
   const selected = rawReport.comparisons?.find((item) => item.scenario_id === selectedId);
   const issueCount = rawReport.issues?.total ?? 0;
@@ -283,14 +284,14 @@ function App() {
         </section>
 
         <section id="scenarios" className="panel scenarios-panel">
-          <div className="panel-heading scenario-heading"><div><p className="eyebrow">Evidence</p><h3>Scenario results</h3></div><span className="panel-meta">{filteredComparisons.length}/{rawReport.comparisons?.length ?? 0} shown</span></div>
+          <div className="panel-heading scenario-heading"><div><p className="eyebrow">Evidence</p><h3>Scenario results</h3></div><div className="scenario-heading-actions"><span className="panel-meta">{filteredComparisons.length}/{rawReport.comparisons?.length ?? 0} shown</span><button className="button secondary compact" onClick={() => setIsDetailOpen(true)} disabled={!selected}>Details</button></div></div>
           <div className="scenario-filters">
             <label>Search<input value={scenarioQuery} onChange={(event) => setScenarioQuery(event.target.value)} placeholder="Scenario or category" /></label>
             <label>Category<select value={scenarioCategory} onChange={(event) => setScenarioCategory(event.target.value)}><option value="all">All categories</option>{scenarioCategories.map((category) => <option key={category} value={category}>{category}</option>)}</select></label>
             <label>Status<select value={scenarioStatus} onChange={(event) => setScenarioStatus(event.target.value)}><option value="all">All statuses</option><option value="passed">Passed</option><option value="failed">Failed</option></select></label>
             <button className="button secondary compact" onClick={() => { setScenarioQuery(""); setScenarioCategory("all"); setScenarioStatus("all"); }}>Reset</button>
           </div>
-          <div className="table-wrap"><table><thead><tr><th>Scenario</th><th>Category</th><th>Status</th><th>Issues</th><th /></tr></thead><tbody>
+          <div className="table-wrap" onClick={() => setIsDetailOpen(true)}><table><thead><tr><th>Scenario</th><th>Category</th><th>Status</th><th>Issues</th><th /></tr></thead><tbody>
             {(report.comparisons || []).map((comparison) => <tr className={selectedId === comparison.scenario_id ? "selected-row" : ""} key={`${comparison.scenario_id}-${comparison.iteration || 1}`} onClick={() => setSelectedId(comparison.scenario_id)}><td><strong>{comparison.scenario_id}</strong></td><td><span className="category-pill">{comparison.category}</span></td><td><span className={`result ${comparison.passed ? "pass" : "fail"}`}>{comparison.passed ? "Passed" : "Failed"}</span></td><td>{comparison.issues?.length || 0}</td><td><button className="row-action" onClick={(event) => { event.stopPropagation(); setSelectedId(comparison.scenario_id); }}>View →</button></td></tr>)}
             {!filteredComparisons.length && <tr><td colSpan="5"><div className="empty-table">No scenarios match these filters.</div></td></tr>}
           </tbody></table></div>
@@ -309,6 +310,15 @@ function App() {
             <div className="trend-card"><div className="trend-card-heading"><span>Target p95 latency</span><strong>{formatNumber(history.trends?.latency_ms?.target_p95?.latest, "ms")}</strong></div><TrendBars entries={history.entries} valueKey="target_p95_latency_ms" tone="latency" formatValue={(value) => formatNumber(value, "ms")} /></div>
           </div>
         </section>
+        {isDetailOpen && selected && <div className="drawer-backdrop" onClick={() => setIsDetailOpen(false)}>
+          <aside className="detail-drawer" role="dialog" aria-modal="true" aria-label={`Details for ${selected.scenario_id}`} onClick={(event) => event.stopPropagation()}>
+            <div className="drawer-heading"><div><p className="eyebrow">Scenario evidence</p><h3>{selected.scenario_id}</h3></div><button className="drawer-close" onClick={() => setIsDetailOpen(false)} aria-label="Close details">×</button></div>
+            <div className="drawer-meta"><span className="category-pill">{selected.category}</span><span className={`result ${selected.passed ? "pass" : "fail"}`}>{selected.passed ? "Passed" : "Failed"}</span></div>
+            {selected.differences?.length ? <div className="drawer-section"><p className="eyebrow">Differences</p><ul className="difference-list">{selected.differences.map((difference) => <li key={difference}>{difference}</li>)}</ul></div> : <div className="drawer-clean">✓ No differences detected</div>}
+            {selected.issues?.length ? <div className="drawer-section"><p className="eyebrow">Issues</p>{selected.issues.map((issue) => <div className="issue" key={`${selected.scenario_id}-${issue.code}`}><span className={`severity ${issue.severity}`}>{issue.severity}</span><div><strong>{issue.code}</strong><p>{issue.message}</p></div></div>)}</div> : null}
+            <div className="drawer-section observation-grid"><div><p className="eyebrow">Source output</p><pre>{selected.source?.output || "No output"}</pre><small>{formatNumber(selected.source?.latency_ms, "ms")}</small></div><div><p className="eyebrow">Target output</p><pre>{selected.target?.output || "No output"}</pre><small>{formatNumber(selected.target?.latency_ms, "ms")}</small></div></div>
+          </aside>
+        </div>}
       </main>
     </div>
   );
