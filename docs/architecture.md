@@ -78,7 +78,7 @@ An adapter implements four operations:
 - `export_state()`: expose portable state as a `StateSnapshot`.
 - `import_state(state, components)`: import only the requested components.
 
-This keeps provider details out of the benchmark engine. Memory-specific persistence follows the same pattern through the `MemoryStore` contract; the included `InMemoryMemoryStore` and `SqliteMemoryStore` cover ephemeral and local persistent development. A future LangGraph or hosted-model adapter can implement the agent and memory contracts while reusing the runner, comparison rules, CLI, and report formats.
+This keeps provider details out of the benchmark engine. Memory-specific persistence follows the same pattern through the `MemoryStore` contract; the included `InMemoryMemoryStore` and `SqliteMemoryStore` cover ephemeral and local persistent development. The built-in OpenAI-compatible adapter demonstrates a standard-library HTTP integration, while future LangGraph or hosted-model adapters can reuse the runner, comparison rules, CLI, and report formats.
 
 Integrations can call `register_adapter("name", builder)` during application setup. A builder receives the adapter configuration and logical name, and returns an object implementing `AgentAdapter`.
 

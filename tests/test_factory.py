@@ -6,11 +6,21 @@ from agentstatebench.adapters.factory import (
     register_adapter,
 )
 from agentstatebench.adapters.mock import MockAgent
+from agentstatebench.adapters.openai_compatible import OpenAICompatibleAdapter
 
 
 def test_mock_adapter_is_registered() -> None:
     assert "mock" in available_adapters()
     assert isinstance(build_adapter({"type": "mock"}, name="source"), MockAgent)
+
+
+def test_openai_compatible_adapter_is_registered() -> None:
+    adapter = build_adapter(
+        {"type": "openai", "model": "test-model"},
+        name="source",
+    )
+
+    assert isinstance(adapter, OpenAICompatibleAdapter)
 
 
 def test_custom_adapter_can_be_registered_and_built() -> None:

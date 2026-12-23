@@ -3,6 +3,7 @@
 from .base import AgentAdapter
 from .factory import available_adapters, build_adapter, register_adapter
 from .memory import InMemoryMemoryStore, MemoryStore, SqliteMemoryStore
+from .openai_compatible import OpenAICompatibleAdapter
 from .validation import require_valid_adapter, validate_adapter
 
 __all__ = [
@@ -10,6 +11,7 @@ __all__ = [
     "InMemoryMemoryStore",
     "MemoryStore",
     "SqliteMemoryStore",
+    "OpenAICompatibleAdapter",
     "available_adapters",
     "build_adapter",
     "register_adapter",

@@ -65,6 +65,29 @@ register_adapter("example", build_example_adapter)
 The registration is process-local. A future plugin-entry-point workflow can make
 third-party adapters discoverable without changing the runner or report formats.
 
+## OpenAI-compatible adapter
+
+The built-in `openai` adapter uses the standard library to call a compatible
+`/chat/completions` endpoint. It supports API-key and local endpoints, portable memory,
+permissions, tools, optional tool schemas, response tool-call observation, and token
+usage reporting. It does not execute tools; tool execution remains the responsibility
+of the integration that owns those tools.
+
+Example configuration:
+
+```json
+{
+  "type": "openai",
+  "base_url": "${OPENAI_BASE_URL:-https://api.openai.com/v1}",
+  "api_key": "${OPENAI_API_KEY}",
+  "model": "your-model-name",
+  "timeout_seconds": 30
+}
+```
+
+For a local compatible server, omit `api_key` and set `base_url` to the local endpoint.
+The tests inject a fake transport, so CI never calls a real model provider.
+
 ## Reusable contract test
 
 The package exposes `assert_adapter_contract` for integration projects that want to run

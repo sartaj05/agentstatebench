@@ -7,6 +7,7 @@ from typing import Any
 
 from .base import AgentAdapter
 from .mock import MockAgent
+from .openai_compatible import OpenAICompatibleAdapter
 
 AdapterBuilder = Callable[[dict[str, Any], str], AgentAdapter]
 
@@ -15,7 +16,14 @@ def _build_mock(config: dict[str, Any], name: str) -> AgentAdapter:
     return MockAgent(config, name=name)
 
 
-_ADAPTER_BUILDERS: dict[str, AdapterBuilder] = {"mock": _build_mock}
+def _build_openai(config: dict[str, Any], name: str) -> AgentAdapter:
+    return OpenAICompatibleAdapter(config, name=name)
+
+
+_ADAPTER_BUILDERS: dict[str, AdapterBuilder] = {
+    "mock": _build_mock,
+    "openai": _build_openai,
+}
 
 
 def register_adapter(adapter_type: str, builder: AdapterBuilder, *, replace: bool = False) -> None:

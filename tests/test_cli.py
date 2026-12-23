@@ -100,7 +100,9 @@ def test_cli_doctor_validates_configured_adapters(tmp_path, capsys) -> None:
     assert main(["doctor", str(config_path)]) == 0
 
     output = capsys.readouterr().out
-    assert "Registered adapters: mock" in output
+    assert "Registered adapters:" in output
+    assert "mock" in output
+    assert "openai" in output
     assert "source: source" in output
 
 
@@ -112,7 +114,7 @@ def test_cli_doctor_can_render_json(tmp_path, capsys) -> None:
     assert main(["doctor", str(config_path), "--format", "json"]) == 0
     data = json.loads(capsys.readouterr().out)
 
-    assert data["registered_adapters"] == ["mock"]
+    assert {"mock", "openai"}.issubset(data["registered_adapters"])
     assert data["adapters"]["source"]["name"] == "source"
     assert len(data["adapters"]["source"]["fingerprint"]) == 64
 
