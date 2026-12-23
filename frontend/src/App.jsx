@@ -48,6 +48,25 @@ function TrendBars({ entries, valueKey, tone, formatValue }) {
   </div>;
 }
 
+function explainFailure(comparison) {
+  if (comparison.source?.error || comparison.target?.error) {
+    return {
+      reason: "One of the adapters returned an execution error.",
+      nextCheck: "Check adapter connectivity, credentials, and retry settings.",
+    };
+  }
+  if (comparison.issues?.length) {
+    return {
+      reason: `The comparison reported ${comparison.issues.length} structured issue${comparison.issues.length === 1 ? "" : "s"}.`,
+      nextCheck: "Review the issue code and align the target policy or state.",
+    };
+  }
+  return {
+    reason: "The source and target observations differ for this scenario.",
+    nextCheck: "Compare output, memory, permissions, and tool-call expectations.",
+  };
+}
+
 function App() {
   const [rawReport, setReport] = useState(demoReport);
   const [selectedId, setSelectedId] = useState(demoReport.comparisons[0].scenario_id);
@@ -84,6 +103,10 @@ function App() {
   const report = useMemo(
     () => ({ ...rawReport, comparisons: filteredComparisons }),
     [filteredComparisons, rawReport],
+  );
+  const failedComparisons = useMemo(
+    () => (rawReport.comparisons || []).filter((comparison) => !comparison.passed),
+    [rawReport.comparisons],
   );
 
   async function loadHistory(silent = false) {
@@ -319,6 +342,10 @@ function App() {
             <div className="drawer-section observation-grid"><div><p className="eyebrow">Source output</p><pre>{selected.source?.output || "No output"}</pre><small>{formatNumber(selected.source?.latency_ms, "ms")}</small></div><div><p className="eyebrow">Target output</p><pre>{selected.target?.output || "No output"}</pre><small>{formatNumber(selected.target?.latency_ms, "ms")}</small></div></div>
           </aside>
         </div>}
+        {failedComparisons.length > 0 && <section className="panel failure-panel">
+          <div className="panel-heading"><div><p className="eyebrow">Actionable diagnostics</p><h3>Failure explanation</h3></div><span className="issue-count has-issues">{failedComparisons.length}</span></div>
+          <div className="failure-list">{failedComparisons.map((comparison) => { const explanation = explainFailure(comparison); return <div className="failure-card" key={`${comparison.scenario_id}-${comparison.iteration || 1}`}><span className="severity error">failed</span><div><strong>{comparison.scenario_id}</strong><p>{explanation.reason}</p><small>Next check: {explanation.nextCheck}</small></div><button className="row-action" onClick={() => { setSelectedId(comparison.scenario_id); setIsDetailOpen(true); }}>Open details →</button></div>; })}</div>
+        </section>}
       </main>
     </div>
   );
