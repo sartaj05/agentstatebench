@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "";
+const API_DOCS_URL = `${API_BASE_URL || "http://127.0.0.1:8000"}/docs`;
 
 const demoReport = {
   project: "AgentStateBench local demo",
@@ -457,6 +458,7 @@ function App() {
             <button className="button secondary" onClick={downloadReport}>Download JSON</button>
             <button className="button secondary" onClick={downloadCsv}>Download CSV</button>
             <button className="button secondary theme-toggle" onClick={() => setTheme((current) => current === "dark" ? "light" : "dark")} aria-pressed={theme === "light"}>{theme === "dark" ? "Light mode" : "Dark mode"}</button>
+            <a className="button secondary" href={API_DOCS_URL} target="_blank" rel="noreferrer">API docs</a>
             <button className="button primary" onClick={() => fileInput.current?.click()}>
               Load report JSON
             </button>

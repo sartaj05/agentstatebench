@@ -30,7 +30,7 @@ code { color: #9fc4f4; font-size: 11px; }
 .status-badge, .result { align-items: center; border: 1px solid; border-radius: 999px; display: inline-flex; font-size: 11px; font-weight: 700; gap: 7px; padding: 8px 11px; text-transform: uppercase; }
 .status-badge.passed, .result.pass { color: #63e6be; border-color: #2b806e66; background: #63e6be0d; }
 .status-badge.failed, .result.fail { color: #ff899d; border-color: #a9455b66; background: #ff899d0d; }
-.button { border: 0; border-radius: 9px; cursor: pointer; font-size: 12px; font-weight: 700; padding: 11px 15px; }
+.button { border: 0; border-radius: 9px; cursor: pointer; font-size: 12px; font-weight: 700; padding: 11px 15px; text-decoration: none; }
 .button.primary { background: #63e6be; color: #081522; }
 .button.primary:hover { background: #8cf3d0; }
 .button.secondary { background: #17304b; border: 1px solid #2d5a7d; color: #a9d2fa; }
