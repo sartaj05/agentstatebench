@@ -431,6 +431,7 @@ function App() {
 
   return (
     <div className={`app-shell ${theme === "light" ? "theme-light" : ""}`}>
+      <a className="skip-link" href="#main-content">Skip to content</a>
       <aside className={`sidebar ${mobileNavOpen ? "mobile-open" : ""}`}>
         <div className="brand-mark">AS</div>
         <div>
@@ -448,7 +449,7 @@ function App() {
         </div>
       </aside>
 
-      <main className="main-content">
+      <main id="main-content" className="main-content">
         <header className="topbar">
           <div>
             <p className="eyebrow">Benchmark dashboard</p>

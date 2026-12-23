@@ -4,6 +4,8 @@
 * { box-sizing: border-box; }
 body { margin: 0; min-width: 320px; background: #09111f; }
 button { font: inherit; }
+.skip-link { background: #63e6be; border-radius: 0 0 8px 0; color: #081522; left: 0; padding: 9px 12px; position: fixed; top: -50px; z-index: 30; }.skip-link:focus { top: 0; }
+.button:focus-visible, .nav-link:focus-visible, .row-action:focus-visible, .drawer-close:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid #63e6be; outline-offset: 2px; }
 .app-shell { display: flex; min-height: 100vh; background: radial-gradient(circle at 75% -10%, #1c365c 0, transparent 34%), #09111f; }
 .sidebar { width: 254px; border-right: 1px solid #1d2d45; padding: 28px 20px; display: flex; flex-direction: column; gap: 26px; background: #0b1628cc; }
 .brand-mark { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 13px; color: #09111f; font: 700 14px "Space Grotesk"; background: linear-gradient(135deg, #63e6be, #6ea8fe); box-shadow: 0 10px 30px #63e6be2e; }
