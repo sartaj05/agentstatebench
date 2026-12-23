@@ -10,6 +10,7 @@ from .models import (
     StateSnapshot,
     TestCategory,
 )
+from .testing import assert_adapter_contract
 
 __all__ = [
     "AgentObservation",
@@ -20,6 +21,7 @@ __all__ = [
     "ScenarioComparison",
     "StateSnapshot",
     "TestCategory",
+    "assert_adapter_contract",
 ]
 
 __version__ = "0.1.0"

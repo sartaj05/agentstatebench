@@ -65,6 +65,22 @@ register_adapter("example", build_example_adapter)
 The registration is process-local. A future plugin-entry-point workflow can make
 third-party adapters discoverable without changing the runner or report formats.
 
+## Reusable contract test
+
+The package exposes `assert_adapter_contract` for integration projects that want to run
+the same lifecycle checks against their adapter:
+
+```python
+from agentstatebench.testing import assert_adapter_contract
+
+
+def test_my_adapter_contract():
+    assert_adapter_contract(lambda config, name: MyAdapter(config, name=name))
+```
+
+The helper checks names, observations, state snapshots, per-component state import, and
+rejection of unsupported components. Keep provider-specific behavior tests alongside it.
+
 ## Adapter checklist
 
 Before calling an adapter production-ready, add tests for:
