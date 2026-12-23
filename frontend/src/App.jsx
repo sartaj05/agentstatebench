@@ -268,6 +268,17 @@ function App() {
     }
   }
 
+  function downloadReport() {
+    const reportName = `${(rawReport.project || "agentstatebench-report").toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${rawReport.run_id || "latest"}.json`;
+    const blob = new Blob([JSON.stringify(rawReport, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = reportName;
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
   async function runBenchmark() {
     setIsRunning(true);
     setRunProgress({ progress: 0, currentScenario: "Preparing benchmark" });
@@ -353,6 +364,7 @@ function App() {
             <button className="button secondary" disabled={isLoadingReport || isRunning} onClick={loadLatestReport}>
               {isLoadingReport ? "Loading..." : "Load latest"}
             </button>
+            <button className="button secondary" onClick={downloadReport}>Download JSON</button>
             <button className="button primary" onClick={() => fileInput.current?.click()}>
               Load report JSON
             </button>
