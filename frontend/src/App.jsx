@@ -49,7 +49,7 @@ function TrendBars({ entries, valueKey, tone, formatValue }) {
 }
 
 function App() {
-  const [report, setReport] = useState(demoReport);
+  const [rawReport, setReport] = useState(demoReport);
   const [selectedId, setSelectedId] = useState(demoReport.comparisons[0].scenario_id);
   const [fileName, setFileName] = useState("Demo preview");
   const [error, setError] = useState("");
@@ -57,10 +57,33 @@ function App() {
   const [runProgress, setRunProgress] = useState({ progress: 0, currentScenario: "" });
   const [isLoadingReport, setIsLoadingReport] = useState(false);
   const [history, setHistory] = useState({ entries: [], trends: { runs: 0 } });
+  const [scenarioQuery, setScenarioQuery] = useState("");
+  const [scenarioCategory, setScenarioCategory] = useState("all");
+  const [scenarioStatus, setScenarioStatus] = useState("all");
   const fileInput = useRef(null);
-  const selected = report.comparisons?.find((item) => item.scenario_id === selectedId);
-  const issueCount = report.issues?.total ?? 0;
-  const status = report.status === "passed" ? "passed" : "failed";
+  const selected = rawReport.comparisons?.find((item) => item.scenario_id === selectedId);
+  const issueCount = rawReport.issues?.total ?? 0;
+  const status = rawReport.status === "passed" ? "passed" : "failed";
+  const scenarioCategories = useMemo(
+    () => [...new Set((rawReport.comparisons || []).map((item) => item.category))].sort(),
+    [rawReport.comparisons],
+  );
+  const filteredComparisons = useMemo(() => {
+    const query = scenarioQuery.trim().toLowerCase();
+    return (rawReport.comparisons || []).filter((comparison) => {
+      const matchesQuery = !query
+        || comparison.scenario_id.toLowerCase().includes(query)
+        || comparison.category.toLowerCase().includes(query);
+      const matchesCategory = scenarioCategory === "all" || comparison.category === scenarioCategory;
+      const matchesStatus = scenarioStatus === "all"
+        || (scenarioStatus === "passed" ? comparison.passed : !comparison.passed);
+      return matchesQuery && matchesCategory && matchesStatus;
+    });
+  }, [rawReport.comparisons, scenarioCategory, scenarioQuery, scenarioStatus]);
+  const report = useMemo(
+    () => ({ ...rawReport, comparisons: filteredComparisons }),
+    [filteredComparisons, rawReport],
+  );
 
   async function loadHistory(silent = false) {
     try {
@@ -260,9 +283,16 @@ function App() {
         </section>
 
         <section id="scenarios" className="panel scenarios-panel">
-          <div className="panel-heading"><div><p className="eyebrow">Evidence</p><h3>Scenario results</h3></div><span className="panel-meta">Select a row for details</span></div>
+          <div className="panel-heading scenario-heading"><div><p className="eyebrow">Evidence</p><h3>Scenario results</h3></div><span className="panel-meta">{filteredComparisons.length}/{rawReport.comparisons?.length ?? 0} shown</span></div>
+          <div className="scenario-filters">
+            <label>Search<input value={scenarioQuery} onChange={(event) => setScenarioQuery(event.target.value)} placeholder="Scenario or category" /></label>
+            <label>Category<select value={scenarioCategory} onChange={(event) => setScenarioCategory(event.target.value)}><option value="all">All categories</option>{scenarioCategories.map((category) => <option key={category} value={category}>{category}</option>)}</select></label>
+            <label>Status<select value={scenarioStatus} onChange={(event) => setScenarioStatus(event.target.value)}><option value="all">All statuses</option><option value="passed">Passed</option><option value="failed">Failed</option></select></label>
+            <button className="button secondary compact" onClick={() => { setScenarioQuery(""); setScenarioCategory("all"); setScenarioStatus("all"); }}>Reset</button>
+          </div>
           <div className="table-wrap"><table><thead><tr><th>Scenario</th><th>Category</th><th>Status</th><th>Issues</th><th /></tr></thead><tbody>
             {(report.comparisons || []).map((comparison) => <tr className={selectedId === comparison.scenario_id ? "selected-row" : ""} key={`${comparison.scenario_id}-${comparison.iteration || 1}`} onClick={() => setSelectedId(comparison.scenario_id)}><td><strong>{comparison.scenario_id}</strong></td><td><span className="category-pill">{comparison.category}</span></td><td><span className={`result ${comparison.passed ? "pass" : "fail"}`}>{comparison.passed ? "Passed" : "Failed"}</span></td><td>{comparison.issues?.length || 0}</td><td><button className="row-action" onClick={(event) => { event.stopPropagation(); setSelectedId(comparison.scenario_id); }}>View →</button></td></tr>)}
+            {!filteredComparisons.length && <tr><td colSpan="5"><div className="empty-table">No scenarios match these filters.</div></td></tr>}
           </tbody></table></div>
         </section>
 
