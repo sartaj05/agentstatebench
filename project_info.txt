@@ -267,6 +267,8 @@ category-specific comparison rules.
 **Adapter Layer**
 
 Provides a common interface for different agent frameworks, models, and memory systems.
+See [`docs/adapter-guide.md`](docs/adapter-guide.md) and
+[`examples/custom_adapter.py`](examples/custom_adapter.py) for a runnable adapter implementation.
 
 **Test Engine**
 

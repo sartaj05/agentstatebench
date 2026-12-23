@@ -1,0 +1,77 @@
+# Adapter implementation guide
+
+AgentStateBench keeps provider-specific code behind the `AgentAdapter` protocol. An
+adapter represents one source or target agent and exposes the same lifecycle to the
+runner, regardless of whether the underlying agent uses a model API, a framework, or a
+local memory store.
+
+## Contract
+
+An adapter implements these members:
+
+| Member | Responsibility |
+| --- | --- |
+| `name` | Return a stable, human-readable adapter name for reports. |
+| `run(scenario)` | Execute one `Scenario` and return an `AgentObservation`. |
+| `export_state()` | Return portable memories, permissions, and tools as a `StateSnapshot`. |
+| `import_state(state, components)` | Import only the requested state components. |
+| `close()` | Release database connections, clients, files, and other resources. |
+
+The protocol is defined in `src/agentstatebench/adapters/base.py`. The shared models are
+in `src/agentstatebench/models.py`.
+
+## Implementation rules
+
+1. Keep provider-specific behavior inside the adapter. The runner should not need to
+   know how an agent calls a model or stores memory.
+2. Return the state observed after the scenario in `AgentObservation.state` so the
+   comparison engine can detect drift.
+3. Return tool names in `AgentObservation.tool_calls` in execution order.
+4. Treat `permissions` and `tools` as capabilities to compare carefully. Do not copy
+   them unless the benchmark explicitly requests those components.
+5. Make `import_state` component-aware. Unknown components should fail clearly rather
+   than being silently ignored.
+6. Capture or raise provider failures consistently. The runner records adapter
+   exceptions as failed observations with the exception type and message.
+7. Make `close()` safe to call after success or failure.
+
+## Working example
+
+[`examples/custom_adapter.py`](../examples/custom_adapter.py) is a complete in-process
+adapter. It implements the contract, migrates memory, returns observations, and runs a
+one-scenario benchmark through `BenchmarkRunner`.
+
+Run it from an installed checkout:
+
+```bash
+python -m pip install -e .
+python examples/custom_adapter.py
+```
+
+The example prints a JSON report with a passed `adapter-recall` comparison. It uses no
+credentials and no network calls, so it is suitable for local development and CI.
+
+## Registering an adapter
+
+For an in-process integration, register a builder before calling `build_adapter`:
+
+```python
+from agentstatebench.adapters.factory import register_adapter
+from examples.custom_adapter import build_example_adapter
+
+register_adapter("example", build_example_adapter)
+```
+
+The registration is process-local. A future plugin-entry-point workflow can make
+third-party adapters discoverable without changing the runner or report formats.
+
+## Adapter checklist
+
+Before calling an adapter production-ready, add tests for:
+
+- State export and import for every supported component.
+- Missing memories and unknown tools.
+- Permission and tool-call invariants.
+- Provider exceptions and timeout behavior.
+- Resource cleanup in `close()`.
+- Credential handling and redaction of sensitive state.

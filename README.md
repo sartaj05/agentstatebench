@@ -195,7 +195,7 @@ Validate the source distribution and wheel locally:
 python -m build --sdist --wheel
 ```
 
-To integrate a real agent, implement the `AgentAdapter` protocol in `src/agentstatebench/adapters/` and extend the adapter factory. See [docs/architecture.md](docs/architecture.md).
+To integrate a real agent, implement the `AgentAdapter` protocol in `src/agentstatebench/adapters/` and extend the adapter factory. See [docs/architecture.md](docs/architecture.md) and the [adapter implementation guide](docs/adapter-guide.md).
 
 CI runs the local example benchmark and uploads JSON, JUnit, and history reports as build artifacts.
 Publishing a GitHub Release starts `.github/workflows/release.yml`, which reruns lint and
