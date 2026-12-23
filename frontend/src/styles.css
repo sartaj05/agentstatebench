@@ -41,6 +41,7 @@ code { color: #9fc4f4; font-size: 11px; }
 .status-badge.running { background: #17304b; border-color: #2d5a7d; color: #a9d2fa; }
 .loaded-file { color: #6782a4; font-size: 11px; margin: 20px 0 12px; }
 .loaded-file strong { color: #9bb9dc; }
+.validation-badge { border-radius: 999px; font-size: 9px; margin-left: 8px; padding: 4px 7px; }.validation-badge.valid { background: #14352f; color: #63e6be; }.validation-badge.invalid { background: #542939; color: #ff9eb0; }
 .alert { background: #4a2430; border: 1px solid #aa546a; border-radius: 9px; color: #ffb0bc; font-size: 12px; padding: 11px 14px; }
 .run-progress { background: #0d1f35; border: 1px solid #2d5a7d; border-radius: 12px; margin-top: 18px; padding: 13px 15px; }
 .run-progress-heading { color: #b9d8f5; display: flex; font-size: 12px; justify-content: space-between; }

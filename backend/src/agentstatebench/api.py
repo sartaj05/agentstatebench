@@ -23,6 +23,7 @@ from .config import load_config, select_scenarios
 from .quality import evaluate_saved_quality_gate
 from .reporting.csv import render_csv
 from .reporting.history import summarize_trends
+from .reporting.validation import validate_report
 from .runner import BenchmarkRunner
 
 _BACKEND_ROOT = Path(__file__).resolve().parents[2]
@@ -504,6 +505,11 @@ def create_app(
             "reasons": list(reasons),
             "category_thresholds": request.category_thresholds,
         }
+
+    @app.post("/api/reports/validate")
+    def validate_report_endpoint(report: dict[str, Any]) -> dict[str, Any]:
+        errors = validate_report(report)
+        return {"valid": not errors, "errors": list(errors), "run_id": report.get("run_id")}
 
     @app.get("/api/runs/latest")
     def latest_run() -> dict[str, Any]:

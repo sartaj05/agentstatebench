@@ -93,6 +93,17 @@ def test_report_can_be_exported_as_csv() -> None:
     assert "scenario_id" in response.text
 
 
+def test_report_validation_endpoint_accepts_runner_report() -> None:
+    client = TestClient(create_app("examples/local-benchmark.json"))
+    report = client.post("/api/runs", json={"scenario_ids": ["memory-recall"]}).json()
+
+    response = client.post("/api/reports/validate", json=report)
+
+    assert response.status_code == 200
+    assert response.json()["valid"] is True
+    assert response.json()["errors"] == []
+
+
 def test_scenarios_support_category_filters() -> None:
     client = TestClient(create_app("examples/local-benchmark.json"))
 

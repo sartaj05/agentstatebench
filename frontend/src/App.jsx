@@ -98,6 +98,7 @@ function App() {
   const [runOptionsOpen, setRunOptionsOpen] = useState(false);
   const [runOptions, setRunOptions] = useState({ repeat: "1", dryRunMigration: false, failFast: false });
   const [autoRefresh, setAutoRefresh] = useState(false);
+  const [validationResult, setValidationResult] = useState(null);
   const fileInput = useRef(null);
   const selected = rawReport.comparisons?.find((item) => item.scenario_id === selectedId);
   const issueCount = rawReport.issues?.total ?? 0;
@@ -383,6 +384,17 @@ function App() {
     }
   }
 
+  async function validateCurrentReport() {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/reports/validate`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(rawReport) });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.detail || `Validation failed (${response.status})`);
+      setValidationResult(payload);
+    } catch (validationError) {
+      setError(`Could not validate report: ${validationError.message}`);
+    }
+  }
+
   async function runBenchmark() {
     setIsRunning(true);
     setRunProgress({ progress: 0, currentScenario: "Preparing benchmark" });
@@ -468,6 +480,7 @@ function App() {
             </button>
             <button className="button secondary" onClick={downloadReport}>Download JSON</button>
             <button className="button secondary" onClick={downloadCsv}>Download CSV</button>
+            <button className="button secondary" onClick={validateCurrentReport}>Validate</button>
             <button className="button secondary theme-toggle" onClick={() => setTheme((current) => current === "dark" ? "light" : "dark")} aria-pressed={theme === "light"}>{theme === "dark" ? "Light mode" : "Dark mode"}</button>
             <a className="button secondary" href={API_DOCS_URL} target="_blank" rel="noreferrer">API docs</a>
             <button className="button primary" onClick={() => fileInput.current?.click()}>
@@ -485,7 +498,7 @@ function App() {
           <div className="run-progress-track"><span style={{ width: `${runProgress.progress}%` }} /></div>
           <p>Current scenario: <strong>{runProgress.currentScenario}</strong></p>
         </div>}
-        <div className="loaded-file">Viewing <strong>{fileName}</strong></div>
+        <div className="loaded-file">Viewing <strong>{fileName}</strong>{validationResult && <span className={`validation-badge ${validationResult.valid ? "valid" : "invalid"}`}>{validationResult.valid ? "Schema valid" : `${validationResult.errors.length} schema errors`}</span>}</div>
 
         <section id="overview" className="metric-grid">
           {cards.map((card) => (
