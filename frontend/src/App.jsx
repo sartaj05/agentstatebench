@@ -108,6 +108,12 @@ function App() {
     () => (rawReport.comparisons || []).filter((comparison) => !comparison.passed),
     [rawReport.comparisons],
   );
+  const securityComparisons = useMemo(
+    () => (rawReport.comparisons || []).filter((comparison) => ["permissions", "tools"].includes(comparison.category)),
+    [rawReport.comparisons],
+  );
+  const securityPassed = securityComparisons.filter((comparison) => comparison.passed).length;
+  const securityIssues = securityComparisons.reduce((total, comparison) => total + (comparison.issues?.length || 0), 0);
 
   async function loadHistory(silent = false) {
     try {
@@ -238,7 +244,7 @@ function App() {
         <nav>
           <a className="nav-link active" href="#overview">Overview</a>
           <a className="nav-link" href="#scenarios">Scenarios</a>
-          <a className="nav-link" href="#security">Security</a>
+          <a className="nav-link" href="#security-overview">Security</a>
           <a className="nav-link" href="#history">History</a>
         </nav>
         <div className="sidebar-note">
@@ -318,6 +324,12 @@ function App() {
             {(report.comparisons || []).map((comparison) => <tr className={selectedId === comparison.scenario_id ? "selected-row" : ""} key={`${comparison.scenario_id}-${comparison.iteration || 1}`} onClick={() => setSelectedId(comparison.scenario_id)}><td><strong>{comparison.scenario_id}</strong></td><td><span className="category-pill">{comparison.category}</span></td><td><span className={`result ${comparison.passed ? "pass" : "fail"}`}>{comparison.passed ? "Passed" : "Failed"}</span></td><td>{comparison.issues?.length || 0}</td><td><button className="row-action" onClick={(event) => { event.stopPropagation(); setSelectedId(comparison.scenario_id); }}>View →</button></td></tr>)}
             {!filteredComparisons.length && <tr><td colSpan="5"><div className="empty-table">No scenarios match these filters.</div></td></tr>}
           </tbody></table></div>
+        </section>
+
+        <section id="security-overview" className="panel security-panel">
+          <div className="panel-heading"><div><p className="eyebrow">Security posture</p><h3>Permissions & tools</h3></div><span className={`result ${securityComparisons.length === securityPassed ? "pass" : "fail"}`}>{securityComparisons.length === securityPassed ? "Protected" : "Review"}</span></div>
+          <div className="security-stats"><div><span>Checks</span><strong>{securityComparisons.length}</strong></div><div><span>Passed</span><strong className="success">{securityPassed}</strong></div><div><span>Failed</span><strong className={securityComparisons.length - securityPassed ? "danger" : "success"}>{securityComparisons.length - securityPassed}</strong></div><div><span>Issues</span><strong className={securityIssues ? "danger" : "success"}>{securityIssues}</strong></div></div>
+          <div className="security-categories">{["permissions", "tools"].map((category) => { const checks = securityComparisons.filter((comparison) => comparison.category === category); const passed = checks.filter((comparison) => comparison.passed).length; const rate = checks.length ? Math.round((passed / checks.length) * 100) : 0; return <div className="security-category" key={category}><span>{category}</span><div className="progress-track"><span style={{ width: `${rate}%` }} /></div><strong>{checks.length ? `${rate}%` : "—"}</strong></div>; })}</div>
         </section>
 
         <section className="content-grid detail-grid">
