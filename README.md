@@ -288,6 +288,7 @@ Open `http://localhost:3000` for the dashboard and `http://localhost:8000/docs` 
 
 The production workflow builds both deployable artifacts on `v*` tags or manual dispatch.
 It publishes the backend distribution and frontend bundle as GitHub Actions artifacts.
+See [the 0.1.2 release checklist](docs/release-0.1.2.md) for local and deployment verification.
 
 ## Roadmap
 
