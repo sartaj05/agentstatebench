@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from threading import Lock, Thread
@@ -93,6 +95,7 @@ class ApiState:
     report_order: list[str] = field(default_factory=list)
     jobs: dict[str, RunJob] = field(default_factory=dict)
     workspace_name: str = ""
+    history_dir: Path | None = None
     lock: Lock = field(default_factory=Lock)
 
     def remember(self, report: dict[str, Any]) -> None:
@@ -101,6 +104,12 @@ class ApiState:
             self.reports[run_id] = report
             self.report_order = [item for item in self.report_order if item != run_id]
             self.report_order.append(run_id)
+            if self.history_dir is not None:
+                self.history_dir.mkdir(parents=True, exist_ok=True)
+                timestamp = re.sub(r"[^0-9A-Za-z]+", "", str(report.get("finished_at", "run")))
+                filename = f"{timestamp}-{report.get('status', 'unknown')}-{run_id}.json"
+                path = self.history_dir / filename
+                path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
 
     def latest(self) -> dict[str, Any] | None:
         with self.lock:
@@ -129,6 +138,19 @@ class ApiState:
     def get_job(self, job_id: str) -> RunJob | None:
         with self.lock:
             return self.jobs.get(job_id)
+
+    def archived_reports(self) -> list[dict[str, Any]]:
+        if self.history_dir is None or not self.history_dir.exists():
+            return []
+        reports: list[dict[str, Any]] = []
+        for path in sorted(self.history_dir.glob("*.json")):
+            try:
+                data = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError):
+                continue
+            if isinstance(data, dict) and data.get("run_id"):
+                reports.append(data)
+        return reports
 
 
 def _config_path(value: str | None, state: ApiState) -> Path:
@@ -216,11 +238,18 @@ def _cors_origins() -> list[str]:
     return list(_DEFAULT_CORS_ORIGINS)
 
 
-def create_app(config_path: str | Path | None = None) -> FastAPI:
+def create_app(
+    config_path: str | Path | None = None,
+    history_dir: str | Path | None = None,
+) -> FastAPI:
     """Create an API application using the supplied default benchmark config."""
 
     configured_path = config_path or os.getenv("AGENTSTATEBENCH_CONFIG")
-    state = ApiState(Path(configured_path) if configured_path else _DEFAULT_CONFIG_PATH)
+    configured_history = history_dir or os.getenv("AGENTSTATEBENCH_HISTORY_DIR")
+    state = ApiState(
+        Path(configured_path) if configured_path else _DEFAULT_CONFIG_PATH,
+        history_dir=Path(configured_history) if configured_history else None,
+    )
     app = FastAPI(
         title="AgentStateBench API",
         description="Local benchmark execution and report inspection API.",
@@ -397,7 +426,11 @@ def create_app(config_path: str | Path | None = None) -> FastAPI:
 
     @app.get("/api/history")
     def history(limit: int = Query(default=20, ge=1, le=100)) -> dict[str, Any]:
-        reports = list(reversed(state.list_reports(limit)))
+        known_reports = {report["run_id"]: report for report in state.archived_reports()}
+        known_reports.update({report["run_id"]: report for report in state.list_reports(100)})
+        reports = sorted(
+            known_reports.values(), key=lambda report: report.get("finished_at", "")
+        )[-limit:]
         return {
             "entries": [_run_summary(report) for report in reports],
             "trends": summarize_trends(reports),

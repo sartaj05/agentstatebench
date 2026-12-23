@@ -40,3 +40,6 @@ The service listens on `http://127.0.0.1:8000` by default. Useful endpoints:
 Use `--config path/to/benchmark.json` or `AGENTSTATEBENCH_CONFIG` to select a default
 configuration. CORS allows the local Vite frontend ports by default; override them with
 `AGENTSTATEBENCH_CORS_ORIGINS` when needed.
+
+Set `AGENTSTATEBENCH_HISTORY_DIR=reports/history` to archive API reports as JSON and
+reload them after the API restarts.

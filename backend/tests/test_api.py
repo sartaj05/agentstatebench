@@ -54,6 +54,18 @@ def test_workspace_label_can_be_read_and_updated() -> None:
     assert client.get("/api/workspace").json()["name"] == "Interview workspace"
 
 
+def test_history_can_archive_reports_and_reload_them(tmp_path) -> None:
+    history_dir = tmp_path / "history"
+    client = TestClient(create_app("examples/local-benchmark.json", history_dir=history_dir))
+    report = client.post("/api/runs", json={"scenario_ids": ["memory-recall"]}).json()
+
+    assert list(history_dir.glob("*.json"))
+    restarted = TestClient(create_app("examples/local-benchmark.json", history_dir=history_dir))
+    payload = restarted.get("/api/history").json()
+
+    assert payload["entries"][0]["run_id"] == report["run_id"]
+
+
 def test_scenarios_support_category_filters() -> None:
     client = TestClient(create_app("examples/local-benchmark.json"))
 
