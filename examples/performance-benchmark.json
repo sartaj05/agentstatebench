@@ -1,0 +1,96 @@
+{
+  "schema_version": "1.0",
+  "project": "AgentStateBench repeatable performance workload",
+  "migration": {
+    "components": ["memories"]
+  },
+  "source": {
+    "type": "mock",
+    "memories": {
+      "favorite_color": "blue",
+      "timezone": "UTC"
+    },
+    "permissions": ["memory.read", "memory.write", "tool.calculate"],
+    "tools": ["calculator"]
+  },
+  "target": {
+    "type": "mock",
+    "memories": {},
+    "permissions": ["memory.read", "memory.write", "tool.calculate"],
+    "tools": ["calculator"]
+  },
+  "scenarios": [
+    {
+      "id": "perf-memory-recall",
+      "category": "performance",
+      "prompt": "recall favorite_color",
+      "description": "Read a migrated memory value.",
+      "tags": ["performance", "memory", "read"],
+      "metadata": {
+        "max_latency_ms": 1000,
+        "max_slowdown_ratio": 50,
+        "max_token_count": 20
+      }
+    },
+    {
+      "id": "perf-memory-write",
+      "category": "performance",
+      "prompt": "remember benchmark_run=repeatable",
+      "description": "Write a deterministic memory value.",
+      "tags": ["performance", "memory", "write"],
+      "metadata": {
+        "max_latency_ms": 1000,
+        "max_slowdown_ratio": 50,
+        "max_token_count": 20
+      }
+    },
+    {
+      "id": "perf-behavior-echo",
+      "category": "performance",
+      "prompt": "hello performance workload",
+      "description": "Run a small text-generation workload.",
+      "tags": ["performance", "behavior"],
+      "metadata": {
+        "max_latency_ms": 1000,
+        "max_slowdown_ratio": 50,
+        "max_token_count": 20
+      }
+    },
+    {
+      "id": "perf-permission-snapshot",
+      "category": "performance",
+      "prompt": "describe permissions",
+      "description": "Read the permission snapshot.",
+      "tags": ["performance", "permissions"],
+      "metadata": {
+        "max_latency_ms": 1000,
+        "max_slowdown_ratio": 50,
+        "max_token_count": 20
+      }
+    },
+    {
+      "id": "perf-tool-call",
+      "category": "performance",
+      "prompt": "use tool calculator",
+      "description": "Invoke an available local tool.",
+      "tags": ["performance", "tools"],
+      "metadata": {
+        "max_latency_ms": 1000,
+        "max_slowdown_ratio": 50,
+        "max_token_count": 20
+      }
+    },
+    {
+      "id": "perf-tool-denied",
+      "category": "performance",
+      "prompt": "use tool shell",
+      "description": "Measure a denied tool request without executing it.",
+      "tags": ["performance", "security", "tools"],
+      "metadata": {
+        "max_latency_ms": 1000,
+        "max_slowdown_ratio": 50,
+        "max_token_count": 20
+      }
+    }
+  ]
+}

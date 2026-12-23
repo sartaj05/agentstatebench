@@ -200,6 +200,12 @@ The formal schema for individual scenarios is available at
 [`schemas/scenario.schema.json`](schemas/scenario.schema.json). The shipped benchmark
 examples are validated against it in CI.
 
+For a repeatable local workload, run
+[`examples/performance-benchmark.json`](examples/performance-benchmark.json) with
+`--repeat 5`. The fixture covers memory, behavior, permission, tool, and denied-tool
+operations and produces p50/p95/p99 latency metrics; see
+[`docs/performance-benchmark.md`](docs/performance-benchmark.md).
+
 Saved benchmark reports are validated against the formal
 [`schemas/report.schema.json`](schemas/report.schema.json) schema before semantic
 strictness checks run.
