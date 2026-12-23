@@ -2,6 +2,49 @@
 
 AgentStateBench separates benchmark orchestration from agent-specific integrations.
 
+## System diagram
+
+```mermaid
+flowchart LR
+    Config["JSON config"] --> CLI["CLI"]
+    CLI --> Factory["Adapter factory"]
+    Factory --> Source["Source adapter"]
+    Factory --> Target["Target adapter"]
+    Source --> Runner["BenchmarkRunner"]
+    Target --> Runner
+    Runner --> Compare["Comparison rules"]
+    Compare --> Report["Report model"]
+    Report --> Renderers["JSON / HTML / Markdown / JUnit"]
+    Report --> History["History and baselines"]
+```
+
+The runner owns lifecycle and state migration. Adapters own provider behavior. Comparison
+rules produce structured evidence, while renderers consume the report model and should
+not call adapters or mutate benchmark state.
+
+## Scenario execution sequence
+
+```mermaid
+sequenceDiagram
+    participant C as CLI
+    participant R as Runner
+    participant S as Source adapter
+    participant T as Target adapter
+    participant X as Comparison
+    participant O as Report
+    C->>R: load config and scenarios
+    R->>S: export_state()
+    R->>T: import_state(selected components)
+    loop each scenario and repeat
+        R->>S: run(scenario)
+        R->>T: run(scenario)
+        R->>X: compare observations
+        X-->>R: comparison and issues
+    end
+    R->>O: aggregate metrics and summaries
+    O-->>C: render or save report
+```
+
 ## Runtime flow
 
 1. `config.py` validates a JSON benchmark definition.
@@ -64,6 +107,10 @@ Migration summaries list changed state components and whether migration was appl
 Migration summaries include source and target-before/after state fingerprints for audit-friendly integrity checks.
 
 Use repeated `--redact-memory key` options to replace selected memory values with `[REDACTED]` in persisted reports and history. Redaction is applied at serialization time, leaving adapter state untouched.
+
+Sensitive-looking memory keys are redacted by default during serialization. The redaction
+layer also scrubs matching values from observation output and issue messages, while the
+adapter retains its original in-memory state during execution.
 
 Every serialized state snapshot includes a deterministic SHA-256 fingerprint. When memory redaction is enabled, the fingerprint is calculated from the redacted representation.
 

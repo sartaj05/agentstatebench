@@ -177,6 +177,7 @@ planned until an adapter and integration tests are added.
 | HTML reports | Generate human-readable reports | Implemented |
 | CI integration | Run tests, quality gates, and report artifacts in GitHub Actions | Implemented |
 | Test modes | Keep offline tests separate from optional live integration tests | Implemented |
+| Contributor onboarding | Repository map, validation workflow, and architecture diagrams | Implemented |
 | Local execution | Run deterministic tests without paid cloud services | Implemented |
 | Baselines and history | Compare regressions, archive runs, summarize trends, and enforce category thresholds | Implemented |
 | State export and redaction | Export selected state with safe secret-key defaults and explicit memory redaction | Implemented |
