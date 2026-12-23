@@ -93,6 +93,7 @@ function App() {
   const [workspaceDraft, setWorkspaceDraft] = useState("");
   const [theme, setTheme] = useState(() => localStorage.getItem("agentstatebench-theme") || "dark");
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [runPreset, setRunPreset] = useState("all");
   const fileInput = useRef(null);
   const selected = rawReport.comparisons?.find((item) => item.scenario_id === selectedId);
   const issueCount = rawReport.issues?.total ?? 0;
@@ -357,7 +358,7 @@ function App() {
       const response = await fetch(`${API_BASE_URL}/api/runs/jobs`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({}),
+        body: JSON.stringify({ category: runPreset === "all" ? null : runPreset }),
       });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) {
@@ -422,6 +423,7 @@ function App() {
             <p className="subtle">Run ID: <code>{report.run_id || "unknown"}</code></p>
           </div>
           <div className="topbar-actions">
+            <select className="run-preset" value={runPreset} onChange={(event) => setRunPreset(event.target.value)} disabled={isRunning} aria-label="Run preset"><option value="all">All scenarios</option><option value="memory">Memory</option><option value="behavior">Behavior</option><option value="permissions">Security</option><option value="tools">Tools</option><option value="performance">Performance</option></select>
             <button className="button secondary" disabled={isRunning} onClick={runBenchmark}>
               {isRunning ? `Running ${runProgress.progress}%` : "Run benchmark"}
             </button>
