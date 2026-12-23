@@ -5,6 +5,7 @@ Thanks for helping make stateful-agent migrations safer.
 ## Development setup
 
 ```powershell
+cd backend
 python -m venv .venv
 .venv\Scripts\Activate.ps1
 python -m pip install -e ".[dev]"
@@ -13,23 +14,25 @@ python -m pip install -e ".[dev]"
 Before opening a pull request, run:
 
 ```powershell
+cd backend
 python -m pytest -m "not integration"
 ruff check .
 ```
 
-For the complete local verification workflow, run `./scripts/verify.ps1` on Windows or
-`./scripts/verify.sh` on Linux/macOS. Optional live adapter tests are marked
+From the repository root, run `backend/scripts/verify.ps1` on Windows or
+`backend/scripts/verify.sh` on Linux/macOS. Optional live adapter tests are marked
 `integration`; see [`docs/testing.md`](docs/testing.md) for the environment variables
 and explicit command.
 
 ## Repository map
 
-- `src/agentstatebench/`: package code, CLI, runner, comparison rules, and adapters.
-- `examples/`: runnable local configurations and adapter examples.
-- `tests/`: offline unit/contract tests; `tests/integration/` contains optional live tests.
+- `backend/src/agentstatebench/`: package code, CLI, runner, comparison rules, and adapters.
+- `backend/examples/`: runnable local configurations and adapter examples.
+- `backend/tests/`: offline unit/contract tests; `backend/tests/integration/` contains optional live tests.
 - `docs/`: architecture, adapter, testing, and workload guides.
-- `schemas/`: public scenario and report JSON Schemas.
-- `scripts/`: repeatable verification helpers used before review.
+- `backend/schemas/`: public scenario and report JSON Schemas.
+- `backend/scripts/`: repeatable verification helpers used before review.
+- `frontend/`: React/Vite dashboard for generated JSON reports.
 
 ## Making a feature change
 

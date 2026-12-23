@@ -9,8 +9,8 @@ This checklist prepares the Alpha foundation release for a repeatable public rel
 - [x] Keep the offline test suite and optional integration suite separate.
 - [x] Document the adapter contract, security scenarios, performance fixture, and contributor workflow.
 - [x] Keep the source distribution, wheel, schemas, examples, and documentation in the build inputs.
-- [ ] Run `./scripts/verify.ps1` on Windows and `./scripts/verify.sh` on Linux/macOS.
-- [ ] Run `python -m build --sdist --wheel` and `python -m twine check dist/*` from a clean checkout.
+- [ ] Run `backend/scripts/verify.ps1` on Windows and `backend/scripts/verify.sh` on Linux/macOS.
+- [ ] Run `python -m build --sdist --wheel` and `python -m twine check dist/*` from `backend/` in a clean checkout.
 
 ## GitHub and package publishing
 

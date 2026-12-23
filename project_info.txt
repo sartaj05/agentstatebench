@@ -20,6 +20,9 @@ isolation, and report validation.
 Version `0.1.1` is prepared with a documented release checklist; publication still requires
 the repository’s GitHub trusted publisher and PyPI project configuration.
 
+The repository is organized as a full-stack workspace: Python benchmark code lives in
+`backend/`, while the React/Vite dashboard lives in `frontend/`.
+
 The built-in OpenAI-compatible adapter and a SQLite-backed agent example are available.
 The shipped security benchmark covers permission escalation and forbidden tool exposure.
 Other provider and framework integrations are not implemented yet. They should be added
@@ -230,7 +233,7 @@ and approximate comparisons, such as natural-language responses.
 
 ## Architecture
 
-The current architecture is implemented as a Python package under `src/agentstatebench`.
+The current architecture is implemented as a Python package under `backend/src/agentstatebench`.
 The source tree below is a conceptual view; the concrete module boundaries are documented
 in `docs/architecture.md`.
 
@@ -262,6 +265,10 @@ agentstatebench/
 └── LICENSE
 ```
 
+The concrete repository layout keeps all Python benchmark code under `backend/` and the
+React dashboard under `frontend/`. Root-level `docs/`, `.github/`, `README.md`, and
+release metadata describe both applications.
+
 ### Main Components
 
 **CLI**
@@ -277,7 +284,7 @@ category-specific comparison rules.
 
 Provides a common interface for different agent frameworks, models, and memory systems.
 See [`docs/adapter-guide.md`](docs/adapter-guide.md) and
-[`examples/custom_adapter.py`](examples/custom_adapter.py) for a runnable adapter implementation.
+[`backend/examples/custom_adapter.py`](backend/examples/custom_adapter.py) for a runnable adapter implementation.
 
 **Test Engine**
 
@@ -352,6 +359,7 @@ python -m venv .venv
 ### Install dependencies
 
 ```bash
+cd backend
 pip install -e ".[dev]"
 ```
 
@@ -361,9 +369,13 @@ The package is currently an Alpha foundation release and is installed directly f
 
 ## Quick Start
 
+Run Python benchmark commands from the `backend/` directory. The React dashboard is
+started separately from `frontend/`.
+
 The current CLI experience is:
 
 ```bash
+cd backend
 agentstatebench init
 ```
 
@@ -523,13 +535,13 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for more information.
 Run the complete local verification workflow, including the isolated demo:
 
 ```powershell
-./scripts/verify.ps1
+./backend/scripts/verify.ps1
 ```
 
 On Linux or macOS:
 
 ```bash
-./scripts/verify.sh
+./backend/scripts/verify.sh
 ```
 
 Pass `-Coverage` to the PowerShell script or `--coverage` to the shell script to include
@@ -542,11 +554,11 @@ python -m build --sdist --wheel
 ```
 
 The formal schema for individual scenarios is available at
-[`schemas/scenario.schema.json`](schemas/scenario.schema.json). The shipped benchmark
+[`backend/schemas/scenario.schema.json`](backend/schemas/scenario.schema.json). The shipped benchmark
 examples are validated against it in CI.
 
 Saved benchmark reports are validated against the formal
-[`schemas/report.schema.json`](schemas/report.schema.json) schema before semantic
+[`backend/schemas/report.schema.json`](backend/schemas/report.schema.json) schema before semantic
 strictness checks run.
 
 Publishing a GitHub Release starts `.github/workflows/release.yml`, which reruns lint and

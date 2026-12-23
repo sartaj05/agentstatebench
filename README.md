@@ -24,10 +24,11 @@ The current release preparation target is `0.1.1`; see
 [`docs/release-0.1.1.md`](docs/release-0.1.1.md) for the publication checklist.
 
 The built-in OpenAI-compatible adapter and a SQLite-backed agent example are available.
-The shipped `examples/security-benchmark.json` adds permission-escalation and forbidden-tool
+The shipped `backend/examples/security-benchmark.json` adds permission-escalation and forbidden-tool
 scenarios that run against the credential-free MockAgent.
 Other provider and framework integrations are not implemented yet; they should be added
 as adapters without changing the runner or report formats.
+The React dashboard lives in `frontend/` and loads generated JSON reports from the backend.
 
 ## Flow
 
@@ -55,7 +56,7 @@ Memory is migrated by default. Permissions and tools are intentionally compared 
 ## Repository structure
 
 ```text
-src/agentstatebench/
+backend/src/agentstatebench/
 ├── adapters/       Adapter contract, factory, and local mock agent
 ├── reporting/      JSON, terminal, and HTML renderers
 ├── cli.py          init, config, test, and report commands
@@ -64,9 +65,10 @@ src/agentstatebench/
 ├── models.py       Serializable domain models
 └── runner.py       Source-versus-target orchestration
 
-examples/           Example benchmark configuration
-tests/              Unit and CLI smoke tests
+backend/examples/   Example benchmark configuration
+backend/tests/      Unit and CLI smoke tests
 docs/               Architecture and extension notes
+frontend/           React/Vite dashboard
 ```
 
 ## Installation
@@ -74,12 +76,15 @@ docs/               Architecture and extension notes
 Requirements: Python 3.11+ and Git.
 
 ```powershell
+cd backend
 python -m venv .venv
 .venv\Scripts\Activate.ps1
 python -m pip install -e ".[dev]"
 ```
 
 ## Quick start
+
+Run the backend commands below from the `backend/` directory.
 
 Create and validate a starter config:
 
@@ -200,17 +205,17 @@ Supported categories are `memory`, `behavior`, `permissions`, `tools`, and `perf
 String values may reference environment variables using `${VARIABLE}` or provide a default using `${VARIABLE:-fallback}`. Missing variables without defaults fail configuration validation instead of silently producing an incomplete run.
 
 The formal schema for individual scenarios is available at
-[`schemas/scenario.schema.json`](schemas/scenario.schema.json). The shipped benchmark
+[`backend/schemas/scenario.schema.json`](backend/schemas/scenario.schema.json). The shipped benchmark
 examples are validated against it in CI.
 
 For a repeatable local workload, run
-[`examples/performance-benchmark.json`](examples/performance-benchmark.json) with
+[`backend/examples/performance-benchmark.json`](backend/examples/performance-benchmark.json) with
 `--repeat 5`. The fixture covers memory, behavior, permission, tool, and denied-tool
 operations and produces p50/p95/p99 latency metrics; see
 [`docs/performance-benchmark.md`](docs/performance-benchmark.md).
 
 Saved benchmark reports are validated against the formal
-[`schemas/report.schema.json`](schemas/report.schema.json) schema before semantic
+[`backend/schemas/report.schema.json`](backend/schemas/report.schema.json) schema before semantic
 strictness checks run.
 
 ## Development
@@ -218,6 +223,7 @@ strictness checks run.
 Run tests and linting:
 
 ```powershell
+cd backend
 python -m pytest -m "not integration"
 ruff check .
 ```
@@ -229,12 +235,14 @@ variables and explicit command.
 Run the complete local verification workflow, including the isolated demo:
 
 ```powershell
+cd backend
 ./scripts/verify.ps1
 ```
 
 On Linux or macOS:
 
 ```bash
+cd backend
 ./scripts/verify.sh
 ```
 
@@ -244,10 +252,24 @@ the coverage report. Use `-SkipDemo` or `--skip-demo` when only linting and test
 Validate the source distribution and wheel locally:
 
 ```powershell
+cd backend
 python -m build --sdist --wheel
 ```
 
-To integrate a real agent, implement the `AgentAdapter` protocol in `src/agentstatebench/adapters/` and extend the adapter factory. See [docs/architecture.md](docs/architecture.md) and the [adapter implementation guide](docs/adapter-guide.md).
+To integrate a real agent, implement the `AgentAdapter` protocol in `backend/src/agentstatebench/adapters/` and extend the adapter factory. See [docs/architecture.md](docs/architecture.md) and the [adapter implementation guide](docs/adapter-guide.md).
+
+## React frontend
+
+Start the dashboard in a second terminal:
+
+```powershell
+cd frontend
+npm install
+npm run dev
+```
+
+Run `agentstatebench demo` from `backend/`, then use **Load report JSON** in the React
+dashboard to select `backend/reports/demo.json`.
 
 CI runs the local example benchmark and uploads JSON, JUnit, and history reports as build artifacts.
 Publishing a GitHub Release starts `.github/workflows/release.yml`, which reruns lint and

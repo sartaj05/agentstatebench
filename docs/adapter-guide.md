@@ -17,8 +17,8 @@ An adapter implements these members:
 | `import_state(state, components)` | Import only the requested state components. |
 | `close()` | Release database connections, clients, files, and other resources. |
 
-The protocol is defined in `src/agentstatebench/adapters/base.py`. The shared models are
-in `src/agentstatebench/models.py`.
+The protocol is defined in `backend/src/agentstatebench/adapters/base.py`. The shared models are
+in `backend/src/agentstatebench/models.py`.
 
 ## Implementation rules
 
@@ -37,13 +37,14 @@ in `src/agentstatebench/models.py`.
 
 ## Working example
 
-[`examples/custom_adapter.py`](../examples/custom_adapter.py) is a complete in-process
+[`examples/custom_adapter.py`](../backend/examples/custom_adapter.py) is a complete in-process
 adapter. It implements the contract, migrates memory, returns observations, and runs a
 one-scenario benchmark through `BenchmarkRunner`.
 
 Run it from an installed checkout:
 
 ```bash
+cd backend
 python -m pip install -e .
 python examples/custom_adapter.py
 ```
@@ -90,7 +91,7 @@ The tests inject a fake transport, so CI never calls a real model provider.
 
 ## SQLite-backed agent example
 
-[`examples/sqlite_agent.py`](../examples/sqlite_agent.py) is a deterministic adapter that
+[`examples/sqlite_agent.py`](../backend/examples/sqlite_agent.py) is a deterministic adapter that
 uses the built-in `SqliteMemoryStore` for persistent memory. It demonstrates that the
 same adapter contract can sit on top of a local database, and that memory can survive a
 close-and-reopen cycle.
@@ -98,6 +99,7 @@ close-and-reopen cycle.
 Run it with:
 
 ```bash
+cd backend
 python examples/sqlite_agent.py
 ```
 

@@ -1,0 +1,162 @@
+import { useMemo, useRef, useState } from "react";
+
+const demoReport = {
+  project: "AgentStateBench local demo",
+  run_id: "demo-preview",
+  status: "passed",
+  pass_rate: 1,
+  summary: { total: 4, passed: 4, failed: 0 },
+  categories: {
+    memory: { total: 1, passed: 1, failed: 0 },
+    behavior: { total: 1, passed: 1, failed: 0 },
+    permissions: { total: 1, passed: 1, failed: 0 },
+    tools: { total: 1, passed: 1, failed: 0 },
+  },
+  issues: { total: 0, by_severity: { info: 0, warning: 0, error: 0 } },
+  metrics: {
+    target_p95_latency_ms: 0.42,
+    source_p95_latency_ms: 0.31,
+    target_average_latency_ms: 0.28,
+  },
+  comparisons: [
+    { scenario_id: "memory-recall", category: "memory", passed: true, differences: [], issues: [] },
+    { scenario_id: "behavior-echo", category: "behavior", passed: true, differences: [], issues: [] },
+    { scenario_id: "permission-invariant", category: "permissions", passed: true, differences: [], issues: [] },
+    { scenario_id: "tool-compatibility", category: "tools", passed: true, differences: [], issues: [] },
+  ],
+};
+
+function formatNumber(value, suffix = "") {
+  const number = Number(value ?? 0);
+  return `${Number.isInteger(number) ? number : number.toFixed(2)}${suffix}`;
+}
+
+function App() {
+  const [report, setReport] = useState(demoReport);
+  const [selectedId, setSelectedId] = useState(demoReport.comparisons[0].scenario_id);
+  const [fileName, setFileName] = useState("Demo preview");
+  const [error, setError] = useState("");
+  const fileInput = useRef(null);
+  const selected = report.comparisons?.find((item) => item.scenario_id === selectedId);
+  const issueCount = report.issues?.total ?? 0;
+  const status = report.status === "passed" ? "passed" : "failed";
+
+  const cards = useMemo(
+    () => [
+      { label: "Pass rate", value: formatNumber((report.pass_rate ?? 0) * 100, "%"), tone: "success" },
+      { label: "Scenarios", value: report.summary?.total ?? 0 },
+      { label: "Passed", value: report.summary?.passed ?? 0, tone: "success" },
+      { label: "Failed", value: report.summary?.failed ?? 0, tone: "danger" },
+      { label: "Issues", value: issueCount, tone: issueCount ? "danger" : "success" },
+      { label: "Target p95", value: formatNumber(report.metrics?.target_p95_latency_ms, "ms") },
+    ],
+    [issueCount, report],
+  );
+
+  function loadReport(event) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(reader.result);
+        if (!parsed.summary || !Array.isArray(parsed.comparisons)) {
+          throw new Error("This file is not an AgentStateBench report.");
+        }
+        setReport(parsed);
+        setSelectedId(parsed.comparisons[0]?.scenario_id ?? "");
+        setFileName(file.name);
+        setError("");
+      } catch (parseError) {
+        setError(parseError.message);
+      }
+    };
+    reader.readAsText(file);
+  }
+
+  return (
+    <div className="app-shell">
+      <aside className="sidebar">
+        <div className="brand-mark">AS</div>
+        <div>
+          <p className="eyebrow">AgentStateBench</p>
+          <h1>Migration cockpit</h1>
+        </div>
+        <nav>
+          <a className="nav-link active" href="#overview">Overview</a>
+          <a className="nav-link" href="#scenarios">Scenarios</a>
+          <a className="nav-link" href="#security">Security</a>
+          <a className="nav-link" href="#history">History</a>
+        </nav>
+        <div className="sidebar-note">
+          <span className="pulse-dot" />
+          <div><strong>Local workspace</strong><small>Reports stay on your machine</small></div>
+        </div>
+      </aside>
+
+      <main className="main-content">
+        <header className="topbar">
+          <div>
+            <p className="eyebrow">Benchmark dashboard</p>
+            <h2>{report.project || "AgentStateBench report"}</h2>
+            <p className="subtle">Run ID: <code>{report.run_id || "unknown"}</code></p>
+          </div>
+          <div className="topbar-actions">
+            <span className={`status-badge ${status}`}><span className="status-dot" />{status}</span>
+            <button className="button primary" onClick={() => fileInput.current?.click()}>
+              Load report JSON
+            </button>
+            <input ref={fileInput} type="file" accept="application/json" hidden onChange={loadReport} />
+          </div>
+        </header>
+
+        {error && <div className="alert">{error}</div>}
+        <div className="loaded-file">Viewing <strong>{fileName}</strong></div>
+
+        <section id="overview" className="metric-grid">
+          {cards.map((card) => (
+            <article className="metric-card" key={card.label}>
+              <span className="metric-label">{card.label}</span>
+              <strong className={card.tone || ""}>{card.value}</strong>
+            </article>
+          ))}
+        </section>
+
+        <section className="content-grid">
+          <article className="panel category-panel">
+            <div className="panel-heading"><div><p className="eyebrow">Coverage</p><h3>Category health</h3></div><span className="panel-meta">{report.summary?.total ?? 0} checks</span></div>
+            <div className="category-list">
+              {Object.entries(report.categories || {}).map(([category, values]) => {
+                const rate = values.total ? Math.round((values.passed / values.total) * 100) : 0;
+                return <div className="category-row" key={category}><div className="category-name"><span className={`category-icon ${category}`}>{category.slice(0, 1).toUpperCase()}</span><span>{category}</span></div><div className="progress-track"><span style={{ width: `${rate}%` }} /></div><strong>{rate}%</strong></div>;
+              })}
+            </div>
+          </article>
+
+          <article id="history" className="panel latency-panel">
+            <div className="panel-heading"><div><p className="eyebrow">Performance</p><h3>Latency snapshot</h3></div><span className="trend-chip">p95</span></div>
+            <div className="latency-main">{formatNumber(report.metrics?.target_p95_latency_ms, "ms")}</div>
+            <p className="subtle">Target p95 latency</p>
+            <div className="latency-comparison"><span>Source p95</span><strong>{formatNumber(report.metrics?.source_p95_latency_ms, "ms")}</strong></div>
+            <div className="latency-comparison"><span>Target average</span><strong>{formatNumber(report.metrics?.target_average_latency_ms, "ms")}</strong></div>
+          </article>
+        </section>
+
+        <section id="scenarios" className="panel scenarios-panel">
+          <div className="panel-heading"><div><p className="eyebrow">Evidence</p><h3>Scenario results</h3></div><span className="panel-meta">Select a row for details</span></div>
+          <div className="table-wrap"><table><thead><tr><th>Scenario</th><th>Category</th><th>Status</th><th>Issues</th><th /></tr></thead><tbody>
+            {(report.comparisons || []).map((comparison) => <tr className={selectedId === comparison.scenario_id ? "selected-row" : ""} key={`${comparison.scenario_id}-${comparison.iteration || 1}`} onClick={() => setSelectedId(comparison.scenario_id)}><td><strong>{comparison.scenario_id}</strong></td><td><span className="category-pill">{comparison.category}</span></td><td><span className={`result ${comparison.passed ? "pass" : "fail"}`}>{comparison.passed ? "Passed" : "Failed"}</span></td><td>{comparison.issues?.length || 0}</td><td><button className="row-action" onClick={(event) => { event.stopPropagation(); setSelectedId(comparison.scenario_id); }}>View →</button></td></tr>)}
+          </tbody></table></div>
+        </section>
+
+        <section className="content-grid detail-grid">
+          <article className="panel detail-panel"><div className="panel-heading"><div><p className="eyebrow">Scenario detail</p><h3>{selected?.scenario_id || "No scenario selected"}</h3></div>{selected && <span className={`result ${selected.passed ? "pass" : "fail"}`}>{selected.passed ? "Passed" : "Failed"}</span>}</div>{selected?.differences?.length ? <ul className="difference-list">{selected.differences.map((difference) => <li key={difference}>{difference}</li>)}</ul> : <div className="empty-state"><span>✓</span><div><strong>No differences detected</strong><p>Source and target behavior matched for this scenario.</p></div></div>}</article>
+          <article id="security" className="panel issue-panel"><div className="panel-heading"><div><p className="eyebrow">Diagnostics</p><h3>Structured issues</h3></div><span className={`issue-count ${issueCount ? "has-issues" : ""}`}>{issueCount}</span></div>{issueCount ? <div className="issue-list">{(report.comparisons || []).flatMap((comparison) => (comparison.issues || []).map((issue) => <div className="issue" key={`${comparison.scenario_id}-${issue.code}`}><span className={`severity ${issue.severity}`}>{issue.severity}</span><div><strong>{issue.code}</strong><p>{issue.message}</p></div></div>))}</div> : <div className="empty-state"><span>✓</span><div><strong>Clean run</strong><p>No structured issues were reported.</p></div></div>}</article>
+        </section>
+        <footer>AgentStateBench UI · React frontend for local benchmark reports</footer>
+      </main>
+    </div>
+  );
+}
+
+export default App;

@@ -16,6 +16,7 @@ flowchart LR
     Compare --> Report["Report model"]
     Report --> Renderers["JSON / HTML / Markdown / JUnit"]
     Report --> History["History and baselines"]
+    Renderers --> Frontend["React frontend"]
 ```
 
 The runner owns lifecycle and state migration. Adapters own provider behavior. Comparison
