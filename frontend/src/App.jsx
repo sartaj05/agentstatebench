@@ -86,6 +86,7 @@ function App() {
   const [categoryThresholds, setCategoryThresholds] = useState({});
   const [qualityGate, setQualityGate] = useState(null);
   const [adapterHealth, setAdapterHealth] = useState(null);
+  const [theme, setTheme] = useState(() => localStorage.getItem("agentstatebench-theme") || "dark");
   const fileInput = useRef(null);
   const selected = rawReport.comparisons?.find((item) => item.scenario_id === selectedId);
   const issueCount = rawReport.issues?.total ?? 0;
@@ -207,6 +208,10 @@ function App() {
   }, []);
 
   useEffect(() => {
+    localStorage.setItem("agentstatebench-theme", theme);
+  }, [theme]);
+
+  useEffect(() => {
     setCategoryThresholds((current) => Object.fromEntries(
       Object.keys(rawReport.categories || {}).map((category) => [category, current[category] ?? "100"]),
     ));
@@ -326,7 +331,7 @@ function App() {
   }
 
   return (
-    <div className="app-shell">
+    <div className={`app-shell ${theme === "light" ? "theme-light" : ""}`}>
       <aside className="sidebar">
         <div className="brand-mark">AS</div>
         <div>
@@ -365,6 +370,7 @@ function App() {
               {isLoadingReport ? "Loading..." : "Load latest"}
             </button>
             <button className="button secondary" onClick={downloadReport}>Download JSON</button>
+            <button className="button secondary theme-toggle" onClick={() => setTheme((current) => current === "dark" ? "light" : "dark")} aria-pressed={theme === "light"}>{theme === "dark" ? "Light mode" : "Dark mode"}</button>
             <button className="button primary" onClick={() => fileInput.current?.click()}>
               Load report JSON
             </button>
