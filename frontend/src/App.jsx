@@ -87,6 +87,7 @@ function App() {
   const [qualityGate, setQualityGate] = useState(null);
   const [adapterHealth, setAdapterHealth] = useState(null);
   const [theme, setTheme] = useState(() => localStorage.getItem("agentstatebench-theme") || "dark");
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const fileInput = useRef(null);
   const selected = rawReport.comparisons?.find((item) => item.scenario_id === selectedId);
   const issueCount = rawReport.issues?.total ?? 0;
@@ -332,21 +333,15 @@ function App() {
 
   return (
     <div className={`app-shell ${theme === "light" ? "theme-light" : ""}`}>
-      <aside className="sidebar">
+      <aside className={`sidebar ${mobileNavOpen ? "mobile-open" : ""}`}>
         <div className="brand-mark">AS</div>
         <div>
           <p className="eyebrow">AgentStateBench</p>
           <h1>Migration cockpit</h1>
         </div>
+        <button className="mobile-nav-toggle" onClick={() => setMobileNavOpen((current) => !current)} aria-expanded={mobileNavOpen}>Menu {mobileNavOpen ? "×" : "☰"}</button>
         <nav>
-          <a className="nav-link active" href="#overview">Overview</a>
-          <a className="nav-link" href="#scenarios">Scenarios</a>
-          <a className="nav-link" href="#security-overview">Security</a>
-          <a className="nav-link" href="#performance-overview">Performance</a>
-          <a className="nav-link" href="#compare">Compare</a>
-          <a className="nav-link" href="#quality-gates">Quality gates</a>
-          <a className="nav-link" href="#adapter-health">Adapters</a>
-          <a className="nav-link" href="#history">History</a>
+          {[["Overview", "overview"], ["Scenarios", "scenarios"], ["Security", "security-overview"], ["Performance", "performance-overview"], ["Compare", "compare"], ["Quality gates", "quality-gates"], ["Adapters", "adapter-health"], ["History", "history"]].map(([label, target], index) => <a className={`nav-link ${index === 0 ? "active" : ""}`} href={`#${target}`} onClick={() => setMobileNavOpen(false)} key={target}>{label}</a>)}
         </nav>
         <div className="sidebar-note">
           <span className="pulse-dot" />
