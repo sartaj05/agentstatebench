@@ -105,6 +105,7 @@ class ApiState:
     jobs: dict[str, RunJob] = field(default_factory=dict)
     workspace_name: str = ""
     history_dir: Path | None = None
+    settings_path: Path | None = None
     scenario_overrides: dict[str, dict[str, Any]] = field(default_factory=dict)
     lock: Lock = field(default_factory=Lock)
 
@@ -161,6 +162,34 @@ class ApiState:
             if isinstance(data, dict) and data.get("run_id"):
                 reports.append(data)
         return reports
+
+    def load_settings(self) -> None:
+        if self.settings_path is None or not self.settings_path.exists():
+            return
+        try:
+            data = json.loads(self.settings_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            return
+        if not isinstance(data, dict):
+            return
+        workspace_name = data.get("workspace_name")
+        if isinstance(workspace_name, str):
+            self.workspace_name = workspace_name
+        overrides = data.get("scenario_overrides")
+        if isinstance(overrides, dict):
+            self.scenario_overrides = {
+                str(key): value for key, value in overrides.items() if isinstance(value, dict)
+            }
+
+    def save_settings(self) -> None:
+        if self.settings_path is None:
+            return
+        self.settings_path.parent.mkdir(parents=True, exist_ok=True)
+        payload = {
+            "workspace_name": self.workspace_name,
+            "scenario_overrides": self.scenario_overrides,
+        }
+        self.settings_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
 
 
 def _config_path(value: str | None, state: ApiState) -> Path:
@@ -270,10 +299,13 @@ def create_app(
 
     configured_path = config_path or os.getenv("AGENTSTATEBENCH_CONFIG")
     configured_history = history_dir or os.getenv("AGENTSTATEBENCH_HISTORY_DIR")
+    configured_settings = os.getenv("AGENTSTATEBENCH_SETTINGS_PATH")
     state = ApiState(
         Path(configured_path) if configured_path else _DEFAULT_CONFIG_PATH,
         history_dir=Path(configured_history) if configured_history else None,
+        settings_path=Path(configured_settings) if configured_settings else None,
     )
+    state.load_settings()
     app = FastAPI(
         title="AgentStateBench API",
         description="Local benchmark execution and report inspection API.",
@@ -312,6 +344,7 @@ def create_app(
     @app.put("/api/workspace")
     def update_workspace(request: WorkspaceRequest) -> dict[str, Any]:
         state.workspace_name = request.name.strip()
+        state.save_settings()
         return {"name": state.workspace_name}
 
     @app.get("/api/config")
@@ -384,6 +417,7 @@ def create_app(
             "description": request.description.strip() if request.description else None,
             "tags": sorted({tag.strip() for tag in request.tags if tag.strip()}),
         }
+        state.save_settings()
         scenario = next(
             item for item in _effective_scenarios(benchmark_config, state) if item.id == scenario_id
         )

@@ -46,3 +46,6 @@ configuration. CORS allows the local Vite frontend ports by default; override th
 
 Set `AGENTSTATEBENCH_HISTORY_DIR=reports/history` to archive API reports as JSON and
 reload them after the API restarts.
+
+Set `AGENTSTATEBENCH_SETTINGS_PATH=reports/workspace-settings.json` to persist the
+workspace label and scenario editor settings across API restarts.

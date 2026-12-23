@@ -82,6 +82,27 @@ def test_scenario_config_metadata_can_be_updated() -> None:
     )
 
 
+def test_workspace_and_scenario_settings_survive_api_restart(tmp_path) -> None:
+    settings_path = tmp_path / "settings.json"
+    client = TestClient(create_app("examples/local-benchmark.json"))
+    client.app.state.agentstatebench.settings_path = settings_path
+    client.put("/api/workspace", json={"name": "Persistent workspace"})
+    client.put(
+        "/api/scenario-config/memory-recall",
+        json={"description": "Persistent description", "tags": ["smoke"]},
+    )
+
+    restarted = create_app("examples/local-benchmark.json")
+    restarted.state.agentstatebench.settings_path = settings_path
+    restarted.state.agentstatebench.load_settings()
+    restarted_client = TestClient(restarted)
+
+    assert restarted_client.get("/api/workspace").json()["name"] == "Persistent workspace"
+    assert restarted_client.get("/api/scenario-config").json()["scenarios"][0]["description"] == (
+        "Persistent description"
+    )
+
+
 def test_report_can_be_exported_as_csv() -> None:
     client = TestClient(create_app("examples/local-benchmark.json"))
     report = client.post("/api/runs", json={"scenario_ids": ["memory-recall"]}).json()
