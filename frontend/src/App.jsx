@@ -99,6 +99,7 @@ function App() {
   const [runOptions, setRunOptions] = useState({ repeat: "1", dryRunMigration: false, failFast: false });
   const [autoRefresh, setAutoRefresh] = useState(false);
   const [validationResult, setValidationResult] = useState(null);
+  const [copiedRunId, setCopiedRunId] = useState(false);
   const fileInput = useRef(null);
   const selected = rawReport.comparisons?.find((item) => item.scenario_id === selectedId);
   const issueCount = rawReport.issues?.total ?? 0;
@@ -395,6 +396,17 @@ function App() {
     }
   }
 
+  async function copyRunId() {
+    if (!rawReport.run_id) return;
+    try {
+      await navigator.clipboard.writeText(rawReport.run_id);
+      setCopiedRunId(true);
+      setTimeout(() => setCopiedRunId(false), 1600);
+    } catch (copyError) {
+      setError(`Could not copy run ID: ${copyError.message}`);
+    }
+  }
+
   async function runBenchmark() {
     setIsRunning(true);
     setRunProgress({ progress: 0, currentScenario: "Preparing benchmark" });
@@ -466,7 +478,7 @@ function App() {
           <div>
             <p className="eyebrow">Benchmark dashboard</p>
             <h2>{report.project || "AgentStateBench report"}</h2>
-            <p className="subtle">Run ID: <code>{report.run_id || "unknown"}</code></p>
+            <p className="subtle">Run ID: <code>{report.run_id || "unknown"}</code> <button className="copy-run-id" onClick={copyRunId}>{copiedRunId ? "Copied" : "Copy"}</button></p>
           </div>
           <div className="topbar-actions">
             <select className="run-preset" value={runPreset} onChange={(event) => setRunPreset(event.target.value)} disabled={isRunning} aria-label="Run preset"><option value="all">All scenarios</option><option value="memory">Memory</option><option value="behavior">Behavior</option><option value="permissions">Security</option><option value="tools">Tools</option><option value="performance">Performance</option></select>

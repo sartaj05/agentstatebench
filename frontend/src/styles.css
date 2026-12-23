@@ -26,6 +26,7 @@ nav { display: grid; gap: 7px; margin-top: 14px; }
 .topbar h2 { font-size: clamp(22px, 3vw, 32px); letter-spacing: -.04em; }
 .subtle { color: #7890ae; font-size: 12px; margin: 7px 0 0; }
 code { color: #9fc4f4; font-size: 11px; }
+.copy-run-id { background: transparent; border: 1px solid #294967; border-radius: 5px; color: #82b8e9; cursor: pointer; font-size: 9px; margin-left: 5px; padding: 3px 6px; }
 .topbar-actions { align-items: center; display: flex; gap: 11px; }
 .run-preset { background: #17304b; border: 1px solid #2d5a7d; border-radius: 8px; color: #b9d8f5; font-size: 11px; padding: 10px; }
 .run-options { align-items: end; background: #0d1f35; border: 1px solid #2d5a7d; border-radius: 10px; display: flex; gap: 14px; margin-top: 12px; padding: 12px; }.run-options label { color: #7892b0; display: grid; font-size: 10px; font-weight: 700; gap: 5px; text-transform: uppercase; }.run-options input[type="number"] { background: #081322; border: 1px solid #24415f; border-radius: 6px; color: #d3e3f6; padding: 7px; width: 70px; }.run-options .checkbox-label { padding-bottom: 5px; }
