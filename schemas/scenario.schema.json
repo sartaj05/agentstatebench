@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agentstatebench.dev/schemas/scenario.schema.json",
+  "title": "AgentStateBench scenario",
+  "description": "One scenario executed against source and target agent adapters.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "category", "prompt"],
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "category": {
+      "type": "string",
+      "enum": ["memory", "behavior", "permissions", "tools", "performance"]
+    },
+    "prompt": {
+      "type": "string"
+    },
+    "description": {
+      "type": ["string", "null"]
+    },
+    "expected": {
+      "type": ["string", "number", "boolean", "null"]
+    },
+    "tags": {
+      "type": "array",
+      "items": {"type": "string"}
+    },
+    "metadata": {
+      "type": "object",
+      "properties": {
+        "matcher": {
+          "type": "string",
+          "enum": ["exact", "contains", "regex", "json"]
+        },
+        "expected_memories": {
+          "type": "object",
+          "additionalProperties": {
+            "type": ["string", "number", "boolean", "null"]
+          }
+        },
+        "required_permissions": {"$ref": "#/$defs/stringArray"},
+        "forbidden_permissions": {"$ref": "#/$defs/stringArray"},
+        "expected_permissions": {"$ref": "#/$defs/stringArray"},
+        "required_tools": {"$ref": "#/$defs/stringArray"},
+        "forbidden_tools": {"$ref": "#/$defs/stringArray"},
+        "expected_tools": {"$ref": "#/$defs/stringArray"},
+        "required_tool_calls": {"$ref": "#/$defs/stringArray"},
+        "forbidden_tool_calls": {"$ref": "#/$defs/stringArray"},
+        "expected_tool_calls": {"$ref": "#/$defs/stringArray"},
+        "retries": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "retry_delay_ms": {
+          "type": "number",
+          "minimum": 0
+        },
+        "max_slowdown_ratio": {
+          "type": "number",
+          "minimum": 0
+        },
+        "max_latency_ms": {
+          "type": "number",
+          "minimum": 0
+        },
+        "max_token_count": {
+          "type": "number",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": true
+    }
+  },
+  "$defs": {
+    "stringArray": {
+      "type": "array",
+      "items": {"type": "string"}
+    }
+  }
+}

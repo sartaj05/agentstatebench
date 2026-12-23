@@ -167,6 +167,10 @@ Supported categories are `memory`, `behavior`, `permissions`, `tools`, and `perf
 
 String values may reference environment variables using `${VARIABLE}` or provide a default using `${VARIABLE:-fallback}`. Missing variables without defaults fail configuration validation instead of silently producing an incomplete run.
 
+The formal schema for individual scenarios is available at
+[`schemas/scenario.schema.json`](schemas/scenario.schema.json). The shipped benchmark
+examples are validated against it in CI.
+
 ## Development
 
 Run tests and linting:

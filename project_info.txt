@@ -530,6 +530,10 @@ Validate the source distribution and wheel locally:
 python -m build --sdist --wheel
 ```
 
+The formal schema for individual scenarios is available at
+[`schemas/scenario.schema.json`](schemas/scenario.schema.json). The shipped benchmark
+examples are validated against it in CI.
+
 Publishing a GitHub Release starts `.github/workflows/release.yml`, which reruns lint and
 tests, builds the source distribution and wheel, checks the package metadata, and publishes
 the artifacts through PyPI trusted publishing.
