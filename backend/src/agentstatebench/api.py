@@ -142,6 +142,26 @@ class ApiState:
             reports = [self.reports[run_id] for run_id in reversed(self.report_order)]
         return reports[:limit]
 
+    def remove_report(self, run_id: str, purge_archive: bool = False) -> tuple[bool, bool]:
+        with self.lock:
+            removed_from_memory = self.reports.pop(run_id, None) is not None
+            self.report_order = [item for item in self.report_order if item != run_id]
+
+        removed_from_history = False
+        if purge_archive and self.history_dir is not None and self.history_dir.exists():
+            for path in self.history_dir.glob("*.json"):
+                try:
+                    data = json.loads(path.read_text(encoding="utf-8"))
+                except (OSError, json.JSONDecodeError):
+                    continue
+                if isinstance(data, dict) and data.get("run_id") == run_id:
+                    try:
+                        path.unlink()
+                    except OSError:
+                        continue
+                    removed_from_history = True
+        return removed_from_memory, removed_from_history
+
     def add_job(self, job: RunJob) -> None:
         with self.lock:
             self.jobs[job.job_id] = job
@@ -711,6 +731,19 @@ def create_app(
         if report is None:
             raise HTTPException(status_code=404, detail=f"Unknown run id: {run_id}")
         return report
+
+    @app.delete("/api/runs/{run_id}")
+    def delete_run(run_id: str, purge: bool = Query(default=False)) -> dict[str, Any]:
+        removed_from_memory, removed_from_history = state.remove_report(run_id, purge_archive=purge)
+        if not removed_from_memory and not removed_from_history:
+            raise HTTPException(status_code=404, detail=f"Unknown run id: {run_id}")
+        return {
+            "run_id": run_id,
+            "deleted": True,
+            "removed_from_memory": removed_from_memory,
+            "removed_from_history": removed_from_history,
+            "purged": purge,
+        }
 
     return app
 

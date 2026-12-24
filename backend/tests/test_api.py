@@ -70,6 +70,24 @@ def test_history_can_archive_reports_and_reload_them(tmp_path) -> None:
     assert payload["entries"][0]["run_id"] == report["run_id"]
 
 
+def test_report_can_be_removed_from_session_or_purged(tmp_path) -> None:
+    history_dir = tmp_path / "history"
+    client = TestClient(create_app("examples/local-benchmark.json", history_dir=history_dir))
+    report = client.post("/api/runs", json={"scenario_ids": ["memory-recall"]}).json()
+
+    removed = client.delete(f"/api/runs/{report['run_id']}")
+    assert removed.status_code == 200
+    assert removed.json()["removed_from_memory"] is True
+    assert removed.json()["removed_from_history"] is False
+    assert client.get(f"/api/runs/{report['run_id']}").status_code == 404
+    assert client.get("/api/history").json()["total"] == 1
+
+    purged = client.delete(f"/api/runs/{report['run_id']}", params={"purge": "true"})
+    assert purged.status_code == 200
+    assert purged.json()["removed_from_history"] is True
+    assert client.get("/api/history").json()["total"] == 0
+
+
 def test_scenario_config_metadata_can_be_updated() -> None:
     client = TestClient(create_app("examples/local-benchmark.json"))
 
