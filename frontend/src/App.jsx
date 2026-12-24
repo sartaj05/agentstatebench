@@ -134,6 +134,7 @@ function App() {
   const [copiedRunId, setCopiedRunId] = useState(false);
   const [notice, setNotice] = useState("");
   const fileInput = useRef(null);
+  const scenarioSearchInput = useRef(null);
   const noticeTimer = useRef(null);
   const selected = rawReport.comparisons?.find((item) => item.scenario_id === selectedId);
   const issueCount = rawReport.issues?.total ?? 0;
@@ -389,6 +390,26 @@ function App() {
     }, 5000);
     return () => clearInterval(timer);
   }, [autoRefresh]);
+
+  useEffect(() => {
+    function handleShortcut(event) {
+      const target = event.target;
+      const typing = target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement;
+      if ((event.ctrlKey || event.metaKey) && event.key === "Enter" && !isRunning) {
+        event.preventDefault();
+        runBenchmark();
+      } else if (event.key === "Escape") {
+        setIsDetailOpen(false);
+        setRunOptionsOpen(false);
+        setMobileNavOpen(false);
+      } else if (event.key === "/" && !typing) {
+        event.preventDefault();
+        scenarioSearchInput.current?.focus();
+      }
+    }
+    window.addEventListener("keydown", handleShortcut);
+    return () => window.removeEventListener("keydown", handleShortcut);
+  }, [isRunning]);
 
   useEffect(() => {
     setCategoryThresholds((current) => Object.fromEntries(
@@ -680,7 +701,7 @@ function App() {
           <div className="run-progress-track"><span style={{ width: `${runProgress.progress}%` }} /></div>
           <p>Current scenario: <strong>{runProgress.currentScenario}</strong> <button className="row-action cancel-action" onClick={cancelBenchmark}>Cancel</button></p>
         </div>}
-        <div className="loaded-file">Viewing <strong>{fileName}</strong>{validationResult && <span className={`validation-badge ${validationResult.valid ? "valid" : "invalid"}`}>{validationResult.valid ? "Schema valid" : `${validationResult.errors.length} schema errors`}</span>}</div>
+        <div className="loaded-file">Viewing <strong>{fileName}</strong>{validationResult && <span className={`validation-badge ${validationResult.valid ? "valid" : "invalid"}`}>{validationResult.valid ? "Schema valid" : `${validationResult.errors.length} schema errors`}</span>}<span className="shortcut-hint">/ search · Ctrl/⌘+Enter run · Esc close</span></div>
 
         <section id="overview" className="metric-grid">
           {cards.map((card) => (
@@ -714,7 +735,7 @@ function App() {
         <section id="scenarios" className="panel scenarios-panel">
           <div className="panel-heading scenario-heading"><div><p className="eyebrow">Evidence</p><h3>Scenario results</h3></div><div className="scenario-heading-actions"><span className="panel-meta">{filteredComparisons.length}/{rawReport.comparisons?.length ?? 0} shown</span><button className="button secondary compact" onClick={() => setIsDetailOpen(true)} disabled={!selected}>Details</button></div></div>
           <div className="scenario-filters">
-            <label>Search<input value={scenarioQuery} onChange={(event) => setScenarioQuery(event.target.value)} placeholder="Scenario or category" /></label>
+            <label>Search<input ref={scenarioSearchInput} value={scenarioQuery} onChange={(event) => setScenarioQuery(event.target.value)} placeholder="Scenario or category" /></label>
             <label>Category<select value={scenarioCategory} onChange={(event) => setScenarioCategory(event.target.value)}><option value="all">All categories</option>{scenarioCategories.map((category) => <option key={category} value={category}>{category}</option>)}</select></label>
             <label>Status<select value={scenarioStatus} onChange={(event) => setScenarioStatus(event.target.value)}><option value="all">All statuses</option><option value="passed">Passed</option><option value="failed">Failed</option></select></label>
             <button className="button secondary compact" onClick={() => { setScenarioQuery(""); setScenarioCategory("all"); setScenarioStatus("all"); }}>Reset</button>
