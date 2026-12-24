@@ -1,10 +1,11 @@
 """Tests for the local FastAPI service."""
 
 import time
+from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from agentstatebench.api import create_app
+from agentstatebench.api import ApiState, RunJob, create_app
 
 
 def test_health_reports_service_metadata() -> None:
@@ -17,6 +18,7 @@ def test_health_reports_service_metadata() -> None:
     assert response.json()["service"] == "agentstatebench-api"
     assert response.json()["uptime_seconds"] >= 0
     assert response.json()["active_jobs"] == 0
+    assert response.json()["job_retention"] == 100
 
 
 def test_config_and_scenarios_expose_active_benchmark() -> None:
@@ -146,6 +148,16 @@ def test_run_jobs_can_be_listed() -> None:
     assert response.status_code == 200
     assert response.json()["count"] >= 1
     assert response.json()["jobs"][0]["job_id"] == job["job_id"]
+
+
+def test_job_history_evicts_old_terminal_jobs() -> None:
+    state = ApiState(Path("examples/local-benchmark.json"), job_retention=2)
+
+    state.add_job(RunJob("first", status="completed"))
+    state.add_job(RunJob("second", status="failed"))
+    state.add_job(RunJob("third", status="cancelled"))
+
+    assert list(state.jobs) == ["second", "third"]
 
 
 def test_scenario_can_be_disabled_from_future_runs() -> None:

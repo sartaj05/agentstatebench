@@ -33,6 +33,7 @@ _DEFAULT_CORS_ORIGINS = (
     "http://localhost:5173",
     "http://127.0.0.1:5173",
 )
+_DEFAULT_JOB_RETENTION = 100
 
 
 class RunRequest(BaseModel):
@@ -113,6 +114,7 @@ class ApiState:
     history_dir: Path | None = None
     settings_path: Path | None = None
     scenario_overrides: dict[str, dict[str, Any]] = field(default_factory=dict)
+    job_retention: int = _DEFAULT_JOB_RETENTION
     started_monotonic: float = field(default_factory=time.monotonic)
     lock: Lock = field(default_factory=Lock)
 
@@ -143,6 +145,14 @@ class ApiState:
     def add_job(self, job: RunJob) -> None:
         with self.lock:
             self.jobs[job.job_id] = job
+            if len(self.jobs) <= self.job_retention:
+                return
+            for job_id, retained_job in list(self.jobs.items()):
+                if retained_job.status in {"queued", "running"}:
+                    continue
+                del self.jobs[job_id]
+                if len(self.jobs) <= self.job_retention:
+                    break
 
     def update_job(self, job_id: str, **changes: Any) -> RunJob | None:
         with self.lock:
@@ -313,16 +323,27 @@ def _cors_origins() -> list[str]:
 def create_app(
     config_path: str | Path | None = None,
     history_dir: str | Path | None = None,
+    job_retention: int | None = None,
 ) -> FastAPI:
     """Create an API application using the supplied default benchmark config."""
 
     configured_path = config_path or os.getenv("AGENTSTATEBENCH_CONFIG")
     configured_history = history_dir or os.getenv("AGENTSTATEBENCH_HISTORY_DIR")
     configured_settings = os.getenv("AGENTSTATEBENCH_SETTINGS_PATH")
+    configured_job_retention = job_retention
+    if configured_job_retention is None:
+        try:
+            configured_job_retention = int(
+                os.getenv("AGENTSTATEBENCH_JOB_RETENTION", str(_DEFAULT_JOB_RETENTION))
+            )
+        except ValueError:
+            configured_job_retention = _DEFAULT_JOB_RETENTION
+    configured_job_retention = max(1, configured_job_retention)
     state = ApiState(
         Path(configured_path) if configured_path else _DEFAULT_CONFIG_PATH,
         history_dir=Path(configured_history) if configured_history else None,
         settings_path=Path(configured_settings) if configured_settings else None,
+        job_retention=configured_job_retention,
     )
     state.load_settings()
     app = FastAPI(
@@ -353,6 +374,8 @@ def create_app(
             "latest_run_id": latest["run_id"] if latest else None,
             "uptime_seconds": round(time.monotonic() - state.started_monotonic, 3),
             "active_jobs": active_jobs,
+            "job_count": len(state.jobs),
+            "job_retention": state.job_retention,
             "report_count": report_count,
             "history_enabled": state.history_dir is not None,
         }

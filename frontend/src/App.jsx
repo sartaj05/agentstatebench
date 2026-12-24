@@ -509,7 +509,7 @@ function App() {
         </nav>
         <div className="sidebar-note">
           <span className={`pulse-dot ${apiStatus?.status === "offline" ? "offline-dot" : ""}`} />
-          <div><strong>{apiStatus?.status === "offline" ? "API offline" : "API connected"}</strong><small>{apiStatus ? `${apiStatus.report_count || 0} reports · ${apiStatus.active_jobs || 0} active jobs` : "Checking backend status..."}</small></div>
+          <div><strong>{apiStatus?.status === "offline" ? "API offline" : "API connected"}</strong><small>{apiStatus ? `${apiStatus.report_count || 0} reports · ${apiStatus.active_jobs || 0} active · ${apiStatus.job_count || 0}/${apiStatus.job_retention || 0} jobs` : "Checking backend status..."}</small></div>
         </div>
       </aside>
 
