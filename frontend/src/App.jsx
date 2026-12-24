@@ -87,6 +87,7 @@ function App() {
   const [categoryThresholds, setCategoryThresholds] = useState({});
   const [qualityGate, setQualityGate] = useState(null);
   const [adapterHealth, setAdapterHealth] = useState(null);
+  const [apiStatus, setApiStatus] = useState(null);
   const [scenarioConfig, setScenarioConfig] = useState([]);
   const [editingScenario, setEditingScenario] = useState("");
   const [scenarioDraft, setScenarioDraft] = useState({ description: "", tags: "" });
@@ -168,6 +169,17 @@ function App() {
       setAdapterHealth(payload);
     } catch (healthError) {
       if (!silent) setError(`Could not load adapter health: ${healthError.message}`);
+    }
+  }
+
+  async function loadApiStatus() {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/health`);
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.detail || "API health request failed");
+      setApiStatus(payload);
+    } catch {
+      setApiStatus({ status: "offline" });
     }
   }
 
@@ -268,6 +280,7 @@ function App() {
   useEffect(() => {
     loadHistory(true);
     loadAdapterHealth(true);
+    loadApiStatus();
     loadWorkspace();
     loadScenarioConfig();
   }, []);
@@ -480,8 +493,8 @@ function App() {
           {[["Overview", "overview"], ["Scenarios", "scenarios"], ["Security", "security-overview"], ["Performance", "performance-overview"], ["Compare", "compare"], ["Quality gates", "quality-gates"], ["Scenario config", "scenario-config"], ["Adapters", "adapter-health"], ["History", "history"]].map(([label, target], index) => <a className={`nav-link ${index === 0 ? "active" : ""}`} href={`#${target}`} onClick={() => setMobileNavOpen(false)} key={target}>{label}</a>)}
         </nav>
         <div className="sidebar-note">
-          <span className="pulse-dot" />
-          <div><strong>Local workspace</strong><small>Reports stay on your machine</small></div>
+          <span className={`pulse-dot ${apiStatus?.status === "offline" ? "offline-dot" : ""}`} />
+          <div><strong>{apiStatus?.status === "offline" ? "API offline" : "API connected"}</strong><small>{apiStatus ? `${apiStatus.report_count || 0} reports · ${apiStatus.active_jobs || 0} active jobs` : "Checking backend status..."}</small></div>
         </div>
       </aside>
 

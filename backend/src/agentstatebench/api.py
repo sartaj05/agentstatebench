@@ -6,6 +6,7 @@ import argparse
 import json
 import os
 import re
+import time
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from threading import Lock, Thread
@@ -107,6 +108,7 @@ class ApiState:
     history_dir: Path | None = None
     settings_path: Path | None = None
     scenario_overrides: dict[str, dict[str, Any]] = field(default_factory=dict)
+    started_monotonic: float = field(default_factory=time.monotonic)
     lock: Lock = field(default_factory=Lock)
 
     def remember(self, report: dict[str, Any]) -> None:
@@ -323,12 +325,19 @@ def create_app(
     @app.get("/api/health")
     def health() -> dict[str, Any]:
         latest = state.latest()
+        with state.lock:
+            active_jobs = sum(job.status in {"queued", "running"} for job in state.jobs.values())
+            report_count = len(state.reports)
         return {
             "status": "ok",
             "service": "agentstatebench-api",
             "version": __version__,
             "config_path": str(state.config_path),
             "latest_run_id": latest["run_id"] if latest else None,
+            "uptime_seconds": round(time.monotonic() - state.started_monotonic, 3),
+            "active_jobs": active_jobs,
+            "report_count": report_count,
+            "history_enabled": state.history_dir is not None,
         }
 
     @app.get("/api/workspace")

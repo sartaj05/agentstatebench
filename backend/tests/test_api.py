@@ -15,6 +15,8 @@ def test_health_reports_service_metadata() -> None:
     assert response.status_code == 200
     assert response.json()["status"] == "ok"
     assert response.json()["service"] == "agentstatebench-api"
+    assert response.json()["uptime_seconds"] >= 0
+    assert response.json()["active_jobs"] == 0
 
 
 def test_config_and_scenarios_expose_active_benchmark() -> None:

@@ -21,6 +21,7 @@ nav { display: grid; gap: 7px; margin-top: 14px; }
 .workspace-control { border: 1px solid #1d3851; border-radius: 10px; padding: 10px; }.workspace-control > div { display: flex; gap: 6px; }.workspace-control input { background: #081322; border: 1px solid #24415f; border-radius: 6px; color: #d3e3f6; font-size: 11px; min-width: 0; padding: 7px; width: 100%; }.workspace-control small { color: #6f88a8; display: block; font-size: 9px; margin-top: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sidebar-note small { color: #6f88a8; display: block; margin-top: 4px; }
 .pulse-dot, .status-dot { background: #63e6be; border-radius: 50%; display: inline-block; height: 7px; margin-top: 4px; width: 7px; box-shadow: 0 0 0 4px #63e6be1c; }
+.offline-dot { background: #ff899d; box-shadow: 0 0 0 4px #ff899d1c; }
 .main-content { flex: 1; min-width: 0; padding: 34px 42px 24px; width: 100%; }
 .topbar { align-items: flex-start; display: flex; justify-content: space-between; gap: 20px; }
 .topbar h2 { font-size: clamp(22px, 3vw, 32px); letter-spacing: -.04em; }
