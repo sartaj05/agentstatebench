@@ -132,6 +132,8 @@ function App() {
   const [workspace, setWorkspace] = useState({ name: "AgentStateBench local" });
   const [workspaceDraft, setWorkspaceDraft] = useState("");
   const [projects, setProjects] = useState([]);
+  const [profiles, setProfiles] = useState([]);
+  const [selectedProfileId, setSelectedProfileId] = useState("");
   const [theme, setTheme] = useState(() => localStorage.getItem("agentstatebench-theme") || "dark");
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [activeSection, setActiveSection] = useState(() => window.location.hash.slice(1) || "overview");
@@ -259,6 +261,43 @@ function App() {
       setProjects(payload.projects || []);
     } catch {
       setProjects([]);
+    }
+  }
+
+  async function loadProfiles() {
+    try {
+      const response = await apiFetch(`${API_BASE_URL}/api/profiles`);
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.detail || "Profiles request failed");
+      setProfiles(payload.profiles || []);
+    } catch {
+      setProfiles([]);
+    }
+  }
+
+  function applyProfile(profile) {
+    setSelectedProfileId(profile.id);
+    setRunPreset(profile.options?.category || "all");
+    setRunOptions({
+      repeat: String(profile.options?.repeat || 1),
+      dryRunMigration: Boolean(profile.options?.dry_run_migration),
+      failFast: Boolean(profile.options?.fail_fast),
+    });
+    showNotice(`Profile loaded: ${profile.name}`);
+  }
+
+  async function saveProfile() {
+    const name = window.prompt("Profile name");
+    if (!name?.trim()) return;
+    try {
+      const response = await apiFetch(`${API_BASE_URL}/api/profiles`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: name.trim(), options: { category: runPreset === "all" ? null : runPreset, repeat: Number(runOptions.repeat), dry_run_migration: runOptions.dryRunMigration, fail_fast: runOptions.failFast } }) });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.detail || "Profile save failed");
+      setProfiles((current) => [...current, payload]);
+      setSelectedProfileId(payload.id);
+      showNotice("Profile saved");
+    } catch (profileError) {
+      setError(`Could not save profile: ${profileError.message}`);
     }
   }
 
@@ -404,6 +443,7 @@ function App() {
       loadApiStatus(),
       loadWorkspace(),
       loadProjects(),
+      loadProfiles(),
       loadScenarioConfig(),
     ]).finally(() => setIsBootstrapping(false));
   }, []);
@@ -781,7 +821,7 @@ function App() {
 
         {isBootstrapping && <div className="loading-strip" role="status" aria-live="polite"><span className="loading-spinner" /> Syncing dashboard data…</div>}
 
-        {runOptionsOpen && <div className="run-options"><label>Repeat<input type="number" min="1" max="20" value={runOptions.repeat} onChange={(event) => setRunOptions((current) => ({ ...current, repeat: event.target.value }))} /></label><label className="checkbox-label"><input type="checkbox" checked={runOptions.dryRunMigration} onChange={(event) => setRunOptions((current) => ({ ...current, dryRunMigration: event.target.checked }))} /> Dry-run migration</label><label className="checkbox-label"><input type="checkbox" checked={runOptions.failFast} onChange={(event) => setRunOptions((current) => ({ ...current, failFast: event.target.checked }))} /> Fail fast</label></div>}
+        {runOptionsOpen && <div className="run-options"><label>Profile<select value={selectedProfileId} onChange={(event) => { const profile = profiles.find((item) => item.id === event.target.value); if (profile) applyProfile(profile); else setSelectedProfileId(""); }}><option value="">Custom run</option>{profiles.map((profile) => <option key={profile.id} value={profile.id}>{profile.name}</option>)}</select></label><button className="button secondary compact" onClick={saveProfile}>Save profile</button><label>Repeat<input type="number" min="1" max="20" value={runOptions.repeat} onChange={(event) => setRunOptions((current) => ({ ...current, repeat: event.target.value }))} /></label><label className="checkbox-label"><input type="checkbox" checked={runOptions.dryRunMigration} onChange={(event) => setRunOptions((current) => ({ ...current, dryRunMigration: event.target.checked }))} /> Dry-run migration</label><label className="checkbox-label"><input type="checkbox" checked={runOptions.failFast} onChange={(event) => setRunOptions((current) => ({ ...current, failFast: event.target.checked }))} /> Fail fast</label></div>}
 
         {error && <div className="alert">{error}</div>}
         {notice && <div className="toast" role="status" aria-live="polite">{notice}</div>}

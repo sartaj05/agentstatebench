@@ -206,6 +206,30 @@ def test_project_crud_and_workspace_selection() -> None:
     assert deleted.json() == {"deleted": True, "project_id": created.json()["id"]}
 
 
+def test_saved_profile_crud_and_run() -> None:
+    client = TestClient(create_app("examples/local-benchmark.json"))
+    options = {"category": "memory", "repeat": 1, "fail_fast": True}
+
+    created = client.post(
+        "/api/profiles", json={"name": "Memory smoke", "options": options}
+    )
+    listed = client.get("/api/profiles")
+    fetched = client.get(f"/api/profiles/{created.json()['id']}")
+    run = client.post(f"/api/profiles/{created.json()['id']}/run")
+    updated = client.put(
+        f"/api/profiles/{created.json()['id']}",
+        json={"name": "Memory regression", "options": {"category": "memory"}},
+    )
+    deleted = client.delete(f"/api/profiles/{created.json()['id']}")
+
+    assert created.status_code == 201
+    assert listed.json()["profiles"][0]["name"] == "Memory smoke"
+    assert fetched.json()["options"]["category"] == "memory"
+    assert run.status_code == 202
+    assert updated.json()["name"] == "Memory regression"
+    assert deleted.json()["deleted"] is True
+
+
 def test_history_can_archive_reports_and_reload_them(tmp_path) -> None:
     history_dir = tmp_path / "history"
     client = TestClient(create_app("examples/local-benchmark.json", history_dir=history_dir))

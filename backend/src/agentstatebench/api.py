@@ -99,6 +99,23 @@ class ProjectListResponse(BaseModel):
     projects: list[ProjectResponse]
 
 
+class ProfileRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+    options: RunRequest
+
+
+class ProfileResponse(BaseModel):
+    id: str
+    name: str
+    options: RunRequest
+    created_at: float
+    updated_at: float
+
+
+class ProfileListResponse(BaseModel):
+    profiles: list[ProfileResponse]
+
+
 class ScenarioConfigRequest(BaseModel):
     """Editable presentation metadata for one scenario."""
 
@@ -274,6 +291,7 @@ class ApiState:
     workspace_name: str = ""
     projects: dict[str, dict[str, Any]] = field(default_factory=dict)
     active_project_id: str = "default"
+    profiles: dict[str, dict[str, Any]] = field(default_factory=dict)
     history_dir: Path | None = None
     settings_path: Path | None = None
     scenario_overrides: dict[str, dict[str, Any]] = field(default_factory=dict)
@@ -446,6 +464,11 @@ class ApiState:
         active_project_id = data.get("active_project_id")
         if isinstance(active_project_id, str):
             self.active_project_id = active_project_id
+        profiles = data.get("profiles")
+        if isinstance(profiles, dict):
+            self.profiles = {
+                str(key): value for key, value in profiles.items() if isinstance(value, dict)
+            }
         overrides = data.get("scenario_overrides")
         if isinstance(overrides, dict):
             self.scenario_overrides = {
@@ -460,6 +483,7 @@ class ApiState:
             "workspace_name": self.workspace_name,
             "projects": self.projects,
             "active_project_id": self.active_project_id,
+            "profiles": self.profiles,
             "scenario_overrides": self.scenario_overrides,
         }
         self.settings_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
@@ -834,6 +858,55 @@ def create_app(
         state.save_settings()
         return {"deleted": True, "project_id": project_id}
 
+    @app.get("/api/profiles", response_model=ProfileListResponse)
+    def list_profiles() -> ProfileListResponse:
+        return {"profiles": list(state.profiles.values())}
+
+    @app.post("/api/profiles", response_model=ProfileResponse, status_code=201)
+    def create_profile(request: ProfileRequest) -> ProfileResponse:
+        base_id = re.sub(r"[^a-z0-9]+", "-", request.name.lower()).strip("-") or "profile"
+        profile_id = base_id
+        while profile_id in state.profiles:
+            profile_id = f"{base_id}-{uuid4().hex[:6]}"
+        now = time.time()
+        profile = {
+            "id": profile_id,
+            "name": request.name.strip(),
+            "options": request.options.model_dump(),
+            "created_at": now,
+            "updated_at": now,
+        }
+        state.profiles[profile_id] = profile
+        state.save_settings()
+        return profile
+
+    @app.get("/api/profiles/{profile_id}", response_model=ProfileResponse)
+    def get_profile(profile_id: str) -> ProfileResponse:
+        profile = state.profiles.get(profile_id)
+        if profile is None:
+            raise HTTPException(status_code=404, detail=f"Unknown profile id: {profile_id}")
+        return profile
+
+    @app.put("/api/profiles/{profile_id}", response_model=ProfileResponse)
+    def update_profile(profile_id: str, request: ProfileRequest) -> ProfileResponse:
+        profile = state.profiles.get(profile_id)
+        if profile is None:
+            raise HTTPException(status_code=404, detail=f"Unknown profile id: {profile_id}")
+        profile.update(
+            name=request.name.strip(),
+            options=request.options.model_dump(),
+            updated_at=time.time(),
+        )
+        state.save_settings()
+        return profile
+
+    @app.delete("/api/profiles/{profile_id}")
+    def delete_profile(profile_id: str) -> dict[str, Any]:
+        if state.profiles.pop(profile_id, None) is None:
+            raise HTTPException(status_code=404, detail=f"Unknown profile id: {profile_id}")
+        state.save_settings()
+        return {"deleted": True, "profile_id": profile_id}
+
     @app.get("/api/config", response_model=ConfigResponse)
     def config() -> ConfigResponse:
         path, benchmark_config = _load_requested_config(None, state)
@@ -1039,6 +1112,21 @@ def create_app(
 
         state.submit_job(worker)
         return job.to_dict()
+
+    @app.post(
+        "/api/profiles/{profile_id}/run",
+        status_code=202,
+        response_model=RunJobResponse,
+    )
+    def run_profile(profile_id: str) -> dict[str, Any]:
+        profile = state.profiles.get(profile_id)
+        if profile is None:
+            raise HTTPException(status_code=404, detail=f"Unknown profile id: {profile_id}")
+        try:
+            request = RunRequest.model_validate(profile["options"])
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        return start_run_job(request)
 
     @app.post("/api/runs/jobs/{job_id}/cancel", response_model=RunJobResponse)
     def cancel_run_job(job_id: str) -> RunJobResponse:
