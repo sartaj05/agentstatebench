@@ -423,6 +423,39 @@ function App() {
     }
   }
 
+  function profileOptions() {
+    return { suite_id: runSuite || null, category: runPreset === "all" ? null : runPreset, repeat: Number(runOptions.repeat), dry_run_migration: runOptions.dryRunMigration, fail_fast: runOptions.failFast };
+  }
+
+  async function updateProfile(profile) {
+    const name = window.prompt("Profile name", profile.name);
+    if (!name?.trim()) return;
+    try {
+      const response = await apiFetch(`${API_BASE_URL}/api/profiles/${profile.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: name.trim(), options: profileOptions() }) });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.detail || "Profile update failed");
+      setProfiles((current) => current.map((item) => item.id === payload.id ? payload : item));
+      setSelectedProfileId(payload.id);
+      showNotice("Profile updated");
+    } catch (profileError) {
+      setError(`Could not update profile: ${profileError.message}`);
+    }
+  }
+
+  async function deleteProfile(profileId) {
+    if (!window.confirm("Delete this profile?")) return;
+    try {
+      const response = await apiFetch(`${API_BASE_URL}/api/profiles/${profileId}`, { method: "DELETE" });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.detail || "Profile delete failed");
+      setProfiles((current) => current.filter((profile) => profile.id !== profileId));
+      setSelectedProfileId((current) => current === profileId ? "" : current);
+      showNotice("Profile deleted");
+    } catch (profileError) {
+      setError(`Could not delete profile: ${profileError.message}`);
+    }
+  }
+
   async function createSuite() {
     const name = window.prompt("Suite name");
     if (!name?.trim()) return;
@@ -914,6 +947,46 @@ function App() {
     });
   }
 
+  async function consumeRunJob(initialJob, successMessage) {
+    let job = initialJob;
+    setActiveJobId(job.job_id || "");
+    job = await streamRunJob(job, (nextJob) => {
+      setRunProgress({
+        progress: nextJob.progress ?? 0,
+        currentScenario: nextJob.current_scenario || "Finalizing report",
+      });
+    });
+    if (job.status === "failed") throw new Error(job.error || "The benchmark job failed.");
+    if (job.status === "cancelled") throw new Error("Benchmark cancelled.");
+    if (!job.report?.summary || !Array.isArray(job.report.comparisons)) {
+      throw new Error("The API returned an invalid AgentStateBench report.");
+    }
+    setRunProgress({ progress: 100, currentScenario: "Complete" });
+    setReport(job.report);
+    setSelectedId(job.report.comparisons[0]?.scenario_id ?? "");
+    setFileName("Latest API run");
+    await loadHistory(true);
+    showNotice(successMessage);
+    return job;
+  }
+
+  async function runProfile(profileId) {
+    setIsRunning(true);
+    setRunProgress({ progress: 0, currentScenario: "Preparing saved profile" });
+    setError("");
+    try {
+      const response = await apiFetch(`${API_BASE_URL}/api/profiles/${profileId}/run`, { method: "POST" });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.detail || `Profile run request failed (${response.status})`);
+      await consumeRunJob(payload, "Profile benchmark completed");
+    } catch (profileError) {
+      setError(`Could not run profile: ${profileError.message}`);
+    } finally {
+      setIsRunning(false);
+      setActiveJobId("");
+    }
+  }
+
   async function runBenchmark() {
     setIsRunning(true);
     setRunProgress({ progress: 0, currentScenario: "Preparing benchmark" });
@@ -928,29 +1001,7 @@ function App() {
       if (!response.ok) {
         throw new Error(payload.detail || `Benchmark request failed (${response.status})`);
       }
-      let job = payload;
-      setActiveJobId(job.job_id || "");
-      job = await streamRunJob(job, (nextJob) => {
-        setRunProgress({
-          progress: nextJob.progress ?? 0,
-          currentScenario: nextJob.current_scenario || "Finalizing report",
-        });
-      });
-      if (job.status === "failed") {
-        throw new Error(job.error || "The benchmark job failed.");
-      }
-      if (job.status === "cancelled") {
-        throw new Error("Benchmark cancelled.");
-      }
-      if (!job.report?.summary || !Array.isArray(job.report.comparisons)) {
-        throw new Error("The API returned an invalid AgentStateBench report.");
-      }
-      setRunProgress({ progress: 100, currentScenario: "Complete" });
-      setReport(job.report);
-      setSelectedId(job.report.comparisons[0]?.scenario_id ?? "");
-      setFileName("Latest API run");
-      await loadHistory(true);
-      showNotice("Benchmark completed");
+      await consumeRunJob(payload, "Benchmark completed");
     } catch (runError) {
       setError(`Could not run benchmark: ${runError.message}`);
     } finally {
@@ -981,6 +1032,7 @@ function App() {
         <button className="mobile-nav-toggle" onClick={() => setMobileNavOpen((current) => !current)} aria-expanded={mobileNavOpen}>Menu {mobileNavOpen ? "×" : "☰"}</button>
         <nav>
           <a className={`nav-link ${activeSection === "projects" ? "active" : ""}`} href="#projects" onClick={() => { setActiveSection("projects"); setMobileNavOpen(false); }}>Projects</a>
+          <a className={`nav-link ${activeSection === "profiles" ? "active" : ""}`} href="#profiles" onClick={() => { setActiveSection("profiles"); setMobileNavOpen(false); }}>Profiles</a>
           {[["Overview", "overview"], ["Scenarios", "scenarios"], ["Security", "security-overview"], ["Performance", "performance-overview"], ["Compare", "compare"], ["Quality gates", "quality-gates"], ["Scenario config", "scenario-config"], ["Suites", "suites"], ["Schedules", "schedules"], ["Config editor", "config-editor"], ["Adapters", "adapter-health"], ["History", "history"]].map(([label, target]) => <a className={`nav-link ${activeSection === target ? "active" : ""}`} href={`#${target}`} onClick={() => { setActiveSection(target); setMobileNavOpen(false); }} key={target}>{label}</a>)}
         </nav>
         <div className="sidebar-note">
@@ -1054,6 +1106,11 @@ function App() {
             </form>
             <div className="project-list">{projects.map((project) => <article className={`project-card ${workspace.project_id === project.id ? "selected-project" : ""}`} key={project.id}><div className="project-card-heading"><div><strong>{project.name}</strong><small>{project.id}</small></div>{workspace.project_id === project.id && <span className="result pass">Active</span>}</div><p>{project.description || "No description"}</p><small>{project.config_path || "Default configuration"}</small><div className="project-card-actions"><button className="button secondary compact" onClick={() => selectProject({ target: { value: project.id } })}>Select</button><button className="row-action" onClick={() => startProjectEdit(project)}>Edit</button>{project.id !== "default" && <button className="row-action danger-action" onClick={() => deleteProject(project.id)}>Delete</button>}</div></article>)}</div>
           </div>
+        </section>
+
+        <section id="profiles" className="panel profiles-panel">
+          <div className="panel-heading"><div><p className="eyebrow">Reusable run options</p><h3>Benchmark profiles</h3></div><button className="button primary compact" onClick={saveProfile}>Save current options</button></div>
+          {profiles.length ? <div className="profile-grid">{profiles.map((profile) => <article className={`profile-card ${selectedProfileId === profile.id ? "selected-profile" : ""}`} key={profile.id}><div className="profile-card-heading"><div><strong>{profile.name}</strong><small>{profile.id}</small></div>{selectedProfileId === profile.id && <span className="result pass">Selected</span>}</div><p>{profile.options?.suite_id ? `Suite ${suites.find((suite) => suite.id === profile.options.suite_id)?.name || profile.options.suite_id}` : (profile.options?.category || "All scenarios")} · repeat {profile.options?.repeat || 1}</p><div className="profile-actions"><button className="button secondary compact" onClick={() => applyProfile(profile)}>Use</button><button className="button primary compact" disabled={isRunning} onClick={() => runProfile(profile.id)}>Run now</button><button className="row-action" onClick={() => updateProfile(profile)}>Edit</button><button className="row-action danger-action" onClick={() => deleteProfile(profile.id)}>Delete</button></div></article>)}</div> : <div className="empty-state"><span>+</span><div><strong>No saved profiles</strong><p>Save the current benchmark options to reuse them later.</p></div></div>}
         </section>
 
         <section className="content-grid">
