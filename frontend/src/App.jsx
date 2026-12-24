@@ -132,7 +132,9 @@ function App() {
   const [autoRefresh, setAutoRefresh] = useState(false);
   const [validationResult, setValidationResult] = useState(null);
   const [copiedRunId, setCopiedRunId] = useState(false);
+  const [notice, setNotice] = useState("");
   const fileInput = useRef(null);
+  const noticeTimer = useRef(null);
   const selected = rawReport.comparisons?.find((item) => item.scenario_id === selectedId);
   const issueCount = rawReport.issues?.total ?? 0;
   const status = rawReport.status === "passed" ? "passed" : "failed";
@@ -182,6 +184,12 @@ function App() {
       right: rightById.get(scenarioId),
     }));
   }, [comparisonReports]);
+
+  function showNotice(message) {
+    setNotice(message);
+    if (noticeTimer.current) window.clearTimeout(noticeTimer.current);
+    noticeTimer.current = window.setTimeout(() => setNotice(""), 2800);
+  }
 
   async function loadHistory(silent = false) {
     try {
@@ -241,6 +249,7 @@ function App() {
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload.detail || "Workspace update failed");
       setWorkspace((current) => ({ ...current, name: payload.name }));
+      showNotice("Workspace saved");
     } catch (workspaceError) {
       setError(`Could not save workspace: ${workspaceError.message}`);
     }
@@ -266,6 +275,7 @@ function App() {
       if (!response.ok) throw new Error(payload.detail || "Scenario configuration update failed");
       setScenarioConfig((current) => current.map((scenario) => scenario.id === payload.id ? payload : scenario));
       setError("");
+      showNotice("Scenario configuration saved");
     } catch (configError) {
       setError(`Could not save scenario configuration: ${configError.message}`);
     }
@@ -304,6 +314,7 @@ function App() {
         throw new Error(left.detail || right.detail || "Could not load both reports.");
       }
       setComparisonReports({ left, right });
+      showNotice("Comparison ready");
     } catch (compareError) {
       setError(`Could not compare runs: ${compareError.message}`);
     }
@@ -328,6 +339,7 @@ function App() {
     const leftId = slugify(comparisonReports.left.run_id).slice(0, 12);
     const rightId = slugify(comparisonReports.right.run_id).slice(0, 12);
     downloadBlob(JSON.stringify(payload, null, 2), `agentstatebench-compare-${leftId}-${rightId}.json`, "application/json");
+    showNotice("Comparison exported");
   }
 
   async function evaluateQualityGate() {
@@ -345,6 +357,7 @@ function App() {
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.detail || `Quality gate request failed (${response.status})`);
       setQualityGate(result);
+      showNotice("Quality gate evaluated");
     } catch (gateError) {
       setError(`Could not evaluate quality gate: ${gateError.message}`);
     }
@@ -363,6 +376,10 @@ function App() {
   useEffect(() => {
     localStorage.setItem("agentstatebench-theme", theme);
   }, [theme]);
+
+  useEffect(() => () => {
+    if (noticeTimer.current) window.clearTimeout(noticeTimer.current);
+  }, []);
 
   useEffect(() => {
     if (!autoRefresh) return undefined;
@@ -417,6 +434,7 @@ function App() {
         const parsed = JSON.parse(reader.result);
         applyReport(parsed, file.name);
         setError("");
+        showNotice("Report loaded");
       } catch (parseError) {
         setError(parseError.message);
       }
@@ -449,6 +467,7 @@ function App() {
       if (!response.ok) throw new Error(payload.detail || `Run request failed (${response.status})`);
       applyReport(payload, `Run ${runId.slice(0, 8)}`);
       setError("");
+      showNotice("Report loaded");
     } catch (loadError) {
       setError(`Could not load run: ${loadError.message}`);
     }
@@ -476,18 +495,21 @@ function App() {
     link.download = `${reportFileStem()}.json`;
     link.click();
     URL.revokeObjectURL(url);
+    showNotice("JSON report downloaded");
   }
 
   function downloadHtml() {
     const rows = (rawReport.comparisons || []).map((comparison) => `<tr><td>${escapeHtml(comparison.scenario_id)}</td><td>${escapeHtml(comparison.category)}</td><td class="${comparison.passed ? "pass" : "fail"}">${comparison.passed ? "Passed" : "Failed"}</td><td>${comparison.issues?.length || 0}</td></tr>`).join("");
     const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(rawReport.project)} · ${escapeHtml(rawReport.run_id)}</title><style>body{background:#081322;color:#d3e3f6;font:14px Arial,sans-serif;margin:0;padding:32px}main{margin:auto;max-width:960px}h1{margin:0 0 8px}p{color:#8ba4c2}.cards{display:flex;flex-wrap:wrap;gap:12px;margin:24px 0}.card{background:#0d1f35;border:1px solid #24415f;border-radius:10px;min-width:140px;padding:16px}.card strong{display:block;font-size:24px;margin-top:8px}.pass{color:#63e6be}.fail{color:#ff899d}table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid #1c3048;padding:12px;text-align:left}th{color:#7892b0;font-size:11px;text-transform:uppercase}</style></head><body><main><p>AgentStateBench report</p><h1>${escapeHtml(rawReport.project)}</h1><p>Run ID: ${escapeHtml(rawReport.run_id || "latest")} · Status: <span class="${status}">${escapeHtml(rawReport.status || "unknown")}</span></p><div class="cards"><div class="card">Pass rate<strong class="${status === "passed" ? "pass" : "fail"}">${formatNumber((rawReport.pass_rate ?? 0) * 100, "%")}</strong></div><div class="card">Scenarios<strong>${rawReport.summary?.total ?? 0}</strong></div><div class="card">Passed<strong class="pass">${rawReport.summary?.passed ?? 0}</strong></div><div class="card">Failed<strong class="fail">${rawReport.summary?.failed ?? 0}</strong></div><div class="card">Target p95<strong>${formatNumber(rawReport.metrics?.target_p95_latency_ms, "ms")}</strong></div></div><h2>Scenario results</h2><table><thead><tr><th>Scenario</th><th>Category</th><th>Status</th><th>Issues</th></tr></thead><tbody>${rows}</tbody></table></main></body></html>`;
     downloadBlob(html, `${reportFileStem()}.html`, "text/html;charset=utf-8");
+    showNotice("HTML report downloaded");
   }
 
   function downloadMarkdown() {
     const rows = (rawReport.comparisons || []).map((comparison) => `| ${escapeMarkdown(comparison.scenario_id)} | ${escapeMarkdown(comparison.category)} | ${comparison.passed ? "Passed" : "Failed"} | ${comparison.issues?.length || 0} |`).join("\n");
     const markdown = `# ${escapeMarkdown(rawReport.project)}\n\n- Run ID: \`${escapeMarkdown(rawReport.run_id || "latest")}\`\n- Status: **${escapeMarkdown(rawReport.status || "unknown")}**\n- Pass rate: **${formatNumber((rawReport.pass_rate ?? 0) * 100, "%")}**\n- Target p95: **${formatNumber(rawReport.metrics?.target_p95_latency_ms, "ms")}**\n\n## Scenario results\n\n| Scenario | Category | Status | Issues |\n| --- | --- | --- | ---: |\n${rows || "| No scenarios | — | — | 0 |"}\n`;
     downloadBlob(markdown, `${reportFileStem()}.md`, "text/markdown;charset=utf-8");
+    showNotice("Markdown report downloaded");
   }
 
   async function downloadCsv() {
@@ -505,6 +527,7 @@ function App() {
       link.download = `${reportFileStem()}.csv`;
       link.click();
       URL.revokeObjectURL(url);
+      showNotice("CSV report downloaded");
     } catch (exportError) {
       setError(`Could not download CSV: ${exportError.message}`);
     }
@@ -516,6 +539,7 @@ function App() {
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload.detail || `Validation failed (${response.status})`);
       setValidationResult(payload);
+      showNotice(payload.valid ? "Report is schema valid" : "Report has schema issues");
     } catch (validationError) {
       setError(`Could not validate report: ${validationError.message}`);
     }
@@ -526,6 +550,7 @@ function App() {
     try {
       await navigator.clipboard.writeText(rawReport.run_id);
       setCopiedRunId(true);
+      showNotice("Run ID copied");
       setTimeout(() => setCopiedRunId(false), 1600);
     } catch (copyError) {
       setError(`Could not copy run ID: ${copyError.message}`);
@@ -575,6 +600,7 @@ function App() {
       setSelectedId(job.report.comparisons[0]?.scenario_id ?? "");
       setFileName("Latest API run");
       await loadHistory(true);
+      showNotice("Benchmark completed");
     } catch (runError) {
       setError(`Could not run benchmark: ${runError.message}`);
     } finally {
@@ -648,6 +674,7 @@ function App() {
         {runOptionsOpen && <div className="run-options"><label>Repeat<input type="number" min="1" max="20" value={runOptions.repeat} onChange={(event) => setRunOptions((current) => ({ ...current, repeat: event.target.value }))} /></label><label className="checkbox-label"><input type="checkbox" checked={runOptions.dryRunMigration} onChange={(event) => setRunOptions((current) => ({ ...current, dryRunMigration: event.target.checked }))} /> Dry-run migration</label><label className="checkbox-label"><input type="checkbox" checked={runOptions.failFast} onChange={(event) => setRunOptions((current) => ({ ...current, failFast: event.target.checked }))} /> Fail fast</label></div>}
 
         {error && <div className="alert">{error}</div>}
+        {notice && <div className="toast" role="status" aria-live="polite">{notice}</div>}
         {isRunning && <div className="run-progress" role="status" aria-live="polite">
           <div className="run-progress-heading"><span>Benchmark in progress</span><strong>{runProgress.progress}%</strong></div>
           <div className="run-progress-track"><span style={{ width: `${runProgress.progress}%` }} /></div>
