@@ -110,6 +110,13 @@ function App() {
     () => [...new Set((rawReport.comparisons || []).map((item) => item.category))].sort(),
     [rawReport.comparisons],
   );
+  const scenarioTagOptions = useMemo(
+    () => [...new Set([
+      "smoke", "regression", "security", "performance", "memory", "behavior", "tools", "permissions",
+      ...scenarioConfig.flatMap((scenario) => scenario.tags || []),
+    ])].sort(),
+    [scenarioConfig],
+  );
   const filteredComparisons = useMemo(() => {
     const query = scenarioQuery.trim().toLowerCase();
     return (rawReport.comparisons || []).filter((comparison) => {
@@ -232,6 +239,20 @@ function App() {
     } catch (configError) {
       setError(`Could not save scenario configuration: ${configError.message}`);
     }
+  }
+
+  function addScenarioTag(tag) {
+    const currentTags = scenarioDraft.tags.split(",").map((item) => item.trim()).filter(Boolean);
+    if (!currentTags.includes(tag)) {
+      setScenarioDraft((current) => ({ ...current, tags: [...currentTags, tag].join(", ") }));
+    }
+  }
+
+  function removeScenarioTag(tag) {
+    setScenarioDraft((current) => ({
+      ...current,
+      tags: current.tags.split(",").map((item) => item.trim()).filter((item) => item && item !== tag).join(", "),
+    }));
   }
 
   async function compareRuns() {
@@ -623,6 +644,7 @@ function App() {
         <section id="scenario-config" className="panel scenario-config-panel">
           <div className="panel-heading"><div><p className="eyebrow">Scenario authoring</p><h3>Scenario configuration</h3></div><button className="button primary compact" onClick={saveScenarioConfig} disabled={!editingScenario}>Save</button></div>
           <div className="scenario-config-controls"><label>Scenario<select value={editingScenario} onChange={(event) => { const value = event.target.value; const selectedConfig = scenarioConfig.find((scenario) => scenario.id === value); setEditingScenario(value); setScenarioDraft({ description: selectedConfig?.description || "", tags: (selectedConfig?.tags || []).join(", "), enabled: selectedConfig?.enabled !== false }); }}><option value="">Select scenario</option>{scenarioConfig.map((scenario) => <option key={scenario.id} value={scenario.id}>{scenario.id}{scenario.enabled === false ? " (disabled)" : ""}</option>)}</select></label><label>Description<input value={scenarioDraft.description} onChange={(event) => setScenarioDraft((current) => ({ ...current, description: event.target.value }))} placeholder="What this scenario verifies" /></label><label>Tags<input value={scenarioDraft.tags} onChange={(event) => setScenarioDraft((current) => ({ ...current, tags: event.target.value }))} placeholder="smoke, memory" /></label><label className="checkbox-label"><input type="checkbox" checked={scenarioDraft.enabled} onChange={(event) => setScenarioDraft((current) => ({ ...current, enabled: event.target.checked }))} /> Enabled for future runs</label></div>
+          <div className="scenario-tag-tools"><div className="scenario-tag-list">{scenarioDraft.tags.split(",").map((tag) => tag.trim()).filter(Boolean).map((tag) => <button className="tag-chip" type="button" key={tag} onClick={() => removeScenarioTag(tag)} title={`Remove ${tag}`}>{tag} ×</button>)}</div><div className="tag-suggestions"><span>Quick tags</span>{scenarioTagOptions.map((tag) => <button className="tag-suggestion" type="button" key={tag} onClick={() => addScenarioTag(tag)} disabled={scenarioDraft.tags.split(",").map((item) => item.trim()).includes(tag)}>+ {tag}</button>)}</div></div>
           <p className="subtle">Changes apply to this API session and are used by future runs.</p>
         </section>
 
