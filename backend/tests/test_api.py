@@ -19,6 +19,17 @@ def test_health_reports_service_metadata() -> None:
     assert response.json()["uptime_seconds"] >= 0
     assert response.json()["active_jobs"] == 0
     assert response.json()["job_retention"] == 100
+    assert response.json()["max_workers"] == 2
+
+
+def test_api_uses_configured_worker_pool_limit() -> None:
+    client = TestClient(create_app("examples/local-benchmark.json", max_workers=3))
+
+    response = client.get("/api/health")
+
+    assert response.status_code == 200
+    assert response.json()["max_workers"] == 3
+    assert client.app.state.agentstatebench.executor._max_workers == 3
 
 
 def test_openapi_exposes_typed_core_response_models() -> None:

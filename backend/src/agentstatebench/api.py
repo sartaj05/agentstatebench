@@ -8,9 +8,10 @@ import json
 import os
 import re
 import time
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from threading import Lock, Thread
+from threading import Lock
 from typing import Any
 from uuid import uuid4
 
@@ -38,6 +39,7 @@ _DEFAULT_CORS_ORIGINS = (
     "http://127.0.0.1:5173",
 )
 _DEFAULT_JOB_RETENTION = 100
+_DEFAULT_MAX_WORKERS = 2
 
 
 class RunRequest(BaseModel):
@@ -89,6 +91,7 @@ class HealthResponse(BaseModel):
     active_jobs: int
     job_count: int
     job_retention: int
+    max_workers: int
     report_count: int
     history_enabled: bool
 
@@ -234,8 +237,17 @@ class ApiState:
     settings_path: Path | None = None
     scenario_overrides: dict[str, dict[str, Any]] = field(default_factory=dict)
     job_retention: int = _DEFAULT_JOB_RETENTION
+    max_workers: int = _DEFAULT_MAX_WORKERS
     started_monotonic: float = field(default_factory=time.monotonic)
     lock: Lock = field(default_factory=Lock)
+    executor: ThreadPoolExecutor = field(init=False, repr=False)
+
+    def __post_init__(self) -> None:
+        self.max_workers = max(1, self.max_workers)
+        self.executor = ThreadPoolExecutor(
+            max_workers=self.max_workers,
+            thread_name_prefix="agentstatebench-worker",
+        )
 
     def remember(self, report: dict[str, Any]) -> None:
         run_id = str(report["run_id"])
@@ -292,6 +304,9 @@ class ApiState:
                 del self.jobs[job_id]
                 if len(self.jobs) <= self.job_retention:
                     break
+
+    def submit_job(self, worker) -> None:
+        self.executor.submit(worker)
 
     def update_job(self, job_id: str, **changes: Any) -> RunJob | None:
         with self.lock:
@@ -463,6 +478,7 @@ def create_app(
     config_path: str | Path | None = None,
     history_dir: str | Path | None = None,
     job_retention: int | None = None,
+    max_workers: int | None = None,
 ) -> FastAPI:
     """Create an API application using the supplied default benchmark config."""
 
@@ -478,11 +494,21 @@ def create_app(
         except ValueError:
             configured_job_retention = _DEFAULT_JOB_RETENTION
     configured_job_retention = max(1, configured_job_retention)
+    configured_max_workers = max_workers
+    if configured_max_workers is None:
+        try:
+            configured_max_workers = int(
+                os.getenv("AGENTSTATEBENCH_MAX_WORKERS", str(_DEFAULT_MAX_WORKERS))
+            )
+        except ValueError:
+            configured_max_workers = _DEFAULT_MAX_WORKERS
+    configured_max_workers = max(1, configured_max_workers)
     state = ApiState(
         Path(configured_path) if configured_path else _DEFAULT_CONFIG_PATH,
         history_dir=Path(configured_history) if configured_history else None,
         settings_path=Path(configured_settings) if configured_settings else None,
         job_retention=configured_job_retention,
+        max_workers=configured_max_workers,
     )
     state.load_settings()
     app = FastAPI(
@@ -560,6 +586,7 @@ def create_app(
             "active_jobs": active_jobs,
             "job_count": len(state.jobs),
             "job_retention": state.job_retention,
+            "max_workers": state.max_workers,
             "report_count": report_count,
             "history_enabled": state.history_dir is not None,
         }
@@ -760,7 +787,7 @@ def create_app(
                     error=f"{type(exc).__name__}: {exc}",
                 )
 
-        Thread(target=worker, name=f"agentstatebench-{job.job_id[:8]}", daemon=True).start()
+        state.submit_job(worker)
         return job.to_dict()
 
     @app.post("/api/runs/jobs/{job_id}/cancel", response_model=RunJobResponse)
