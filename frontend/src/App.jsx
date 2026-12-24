@@ -118,6 +118,7 @@ function App() {
   const [qualityGate, setQualityGate] = useState(null);
   const [adapterHealth, setAdapterHealth] = useState(null);
   const [apiStatus, setApiStatus] = useState(null);
+  const [isBootstrapping, setIsBootstrapping] = useState(true);
   const [scenarioConfig, setScenarioConfig] = useState([]);
   const [editingScenario, setEditingScenario] = useState("");
   const [scenarioDraft, setScenarioDraft] = useState({ description: "", tags: "", enabled: true });
@@ -350,11 +351,13 @@ function App() {
   }
 
   useEffect(() => {
-    loadHistory(true);
-    loadAdapterHealth(true);
-    loadApiStatus();
-    loadWorkspace();
-    loadScenarioConfig();
+    Promise.all([
+      loadHistory(true),
+      loadAdapterHealth(true),
+      loadApiStatus(),
+      loadWorkspace(),
+      loadScenarioConfig(),
+    ]).finally(() => setIsBootstrapping(false));
   }, []);
 
   useEffect(() => {
@@ -639,6 +642,8 @@ function App() {
             <input ref={fileInput} type="file" accept="application/json" hidden onChange={loadReport} />
           </div>
         </header>
+
+        {isBootstrapping && <div className="loading-strip" role="status" aria-live="polite"><span className="loading-spinner" /> Syncing dashboard data…</div>}
 
         {runOptionsOpen && <div className="run-options"><label>Repeat<input type="number" min="1" max="20" value={runOptions.repeat} onChange={(event) => setRunOptions((current) => ({ ...current, repeat: event.target.value }))} /></label><label className="checkbox-label"><input type="checkbox" checked={runOptions.dryRunMigration} onChange={(event) => setRunOptions((current) => ({ ...current, dryRunMigration: event.target.checked }))} /> Dry-run migration</label><label className="checkbox-label"><input type="checkbox" checked={runOptions.failFast} onChange={(event) => setRunOptions((current) => ({ ...current, failFast: event.target.checked }))} /> Fail fast</label></div>}
 
