@@ -583,23 +583,58 @@ def create_app(
         return job.to_dict()
 
     @app.get("/api/runs/jobs")
-    def list_run_jobs(limit: int = Query(default=20, ge=1, le=100)) -> dict[str, Any]:
-        jobs = state.list_jobs(limit)
-        return {"count": len(jobs), "jobs": [job.to_dict() for job in jobs]}
+    def list_run_jobs(
+        limit: int = Query(default=20, ge=1, le=100),
+        offset: int = Query(default=0, ge=0),
+    ) -> dict[str, Any]:
+        jobs = state.list_jobs(limit + offset)[offset:]
+        with state.lock:
+            total = len(state.jobs)
+        return {
+            "count": len(jobs),
+            "total": total,
+            "limit": limit,
+            "offset": offset,
+            "has_more": offset + len(jobs) < total,
+            "jobs": [job.to_dict() for job in jobs],
+        }
 
     @app.get("/api/runs")
-    def list_runs(limit: int = Query(default=10, ge=1, le=100)) -> dict[str, Any]:
-        reports = state.list_reports(limit)
-        return {"count": len(reports), "runs": [_run_summary(report) for report in reports]}
+    def list_runs(
+        limit: int = Query(default=10, ge=1, le=100),
+        offset: int = Query(default=0, ge=0),
+    ) -> dict[str, Any]:
+        reports = state.list_reports(limit + offset)[offset:]
+        with state.lock:
+            total = len(state.report_order)
+        return {
+            "count": len(reports),
+            "total": total,
+            "limit": limit,
+            "offset": offset,
+            "has_more": offset + len(reports) < total,
+            "runs": [_run_summary(report) for report in reports],
+        }
 
     @app.get("/api/history")
-    def history(limit: int = Query(default=20, ge=1, le=100)) -> dict[str, Any]:
+    def history(
+        limit: int = Query(default=20, ge=1, le=100),
+        offset: int = Query(default=0, ge=0),
+    ) -> dict[str, Any]:
         known_reports = {report["run_id"]: report for report in state.archived_reports()}
         known_reports.update({report["run_id"]: report for report in state.list_reports(100)})
-        reports = sorted(
+        all_reports = sorted(
             known_reports.values(), key=lambda report: report.get("finished_at", "")
-        )[-limit:]
+        )
+        end = len(all_reports) - offset if offset else len(all_reports)
+        start = max(0, end - limit)
+        reports = all_reports[start:end]
         return {
+            "count": len(reports),
+            "total": len(all_reports),
+            "limit": limit,
+            "offset": offset,
+            "has_more": start > 0,
             "entries": [_run_summary(report) for report in reports],
             "trends": summarize_trends(reports),
         }

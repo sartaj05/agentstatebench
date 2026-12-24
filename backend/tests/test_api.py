@@ -207,6 +207,23 @@ def test_run_endpoint_returns_and_stores_report() -> None:
     assert fetched.json()["run_id"] == run_id
 
 
+def test_run_and_history_lists_support_offset_pagination() -> None:
+    client = TestClient(create_app("examples/local-benchmark.json"))
+    client.post("/api/runs", json={"scenario_ids": ["memory-recall"]})
+    client.post("/api/runs", json={"scenario_ids": ["behavior-echo"]})
+
+    runs = client.get("/api/runs", params={"limit": 1, "offset": 1}).json()
+    history = client.get("/api/history", params={"limit": 1, "offset": 1}).json()
+
+    assert runs["count"] == 1
+    assert runs["total"] == 2
+    assert runs["offset"] == 1
+    assert runs["has_more"] is False
+    assert history["count"] == 1
+    assert history["total"] == 2
+    assert history["offset"] == 1
+
+
 def test_run_endpoint_rejects_unknown_scenario() -> None:
     client = TestClient(create_app("examples/local-benchmark.json"))
 
