@@ -131,6 +131,7 @@ function App() {
   const [scenarioDraft, setScenarioDraft] = useState({ description: "", tags: "", enabled: true });
   const [workspace, setWorkspace] = useState({ name: "AgentStateBench local" });
   const [workspaceDraft, setWorkspaceDraft] = useState("");
+  const [projects, setProjects] = useState([]);
   const [theme, setTheme] = useState(() => localStorage.getItem("agentstatebench-theme") || "dark");
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [activeSection, setActiveSection] = useState(() => window.location.hash.slice(1) || "overview");
@@ -250,6 +251,17 @@ function App() {
     }
   }
 
+  async function loadProjects() {
+    try {
+      const response = await apiFetch(`${API_BASE_URL}/api/projects`);
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.detail || "Projects request failed");
+      setProjects(payload.projects || []);
+    } catch {
+      setProjects([]);
+    }
+  }
+
   async function saveWorkspace() {
     const name = workspaceDraft.trim();
     if (!name) return;
@@ -261,6 +273,19 @@ function App() {
       showNotice("Workspace saved");
     } catch (workspaceError) {
       setError(`Could not save workspace: ${workspaceError.message}`);
+    }
+  }
+
+  async function selectProject(event) {
+    const projectId = event.target.value;
+    try {
+      const response = await apiFetch(`${API_BASE_URL}/api/workspace`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: workspaceDraft || workspace.name, project_id: projectId }) });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.detail || "Project selection failed");
+      setWorkspace((current) => ({ ...current, ...payload, project_id: projectId }));
+      showNotice("Project selected");
+    } catch (projectError) {
+      setError(`Could not select project: ${projectError.message}`);
     }
   }
 
@@ -378,6 +403,7 @@ function App() {
       loadAdapterHealth(true),
       loadApiStatus(),
       loadWorkspace(),
+      loadProjects(),
       loadScenarioConfig(),
     ]).finally(() => setIsBootstrapping(false));
   }, []);
@@ -711,7 +737,7 @@ function App() {
           <p className="eyebrow">AgentStateBench</p>
           <h1>Migration cockpit</h1>
         </div>
-        <div className="workspace-control"><span className="eyebrow">Workspace</span><div><input value={workspaceDraft} onChange={(event) => setWorkspaceDraft(event.target.value)} aria-label="Workspace name" /><button className="button secondary compact" onClick={saveWorkspace}>Save</button></div><small>{workspace.project || "Local benchmark project"}</small></div>
+        <div className="workspace-control"><span className="eyebrow">Project</span><select value={workspace.project_id || "default"} onChange={selectProject} aria-label="Project"><option value="default">Default project</option>{projects.filter((project) => project.id !== "default").map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}</select><span className="eyebrow">Workspace</span><div><input value={workspaceDraft} onChange={(event) => setWorkspaceDraft(event.target.value)} aria-label="Workspace name" /><button className="button secondary compact" onClick={saveWorkspace}>Save</button></div><small>{workspace.project || "Local benchmark project"}</small></div>
         <button className="mobile-nav-toggle" onClick={() => setMobileNavOpen((current) => !current)} aria-expanded={mobileNavOpen}>Menu {mobileNavOpen ? "×" : "☰"}</button>
         <nav>
           {[["Overview", "overview"], ["Scenarios", "scenarios"], ["Security", "security-overview"], ["Performance", "performance-overview"], ["Compare", "compare"], ["Quality gates", "quality-gates"], ["Scenario config", "scenario-config"], ["Adapters", "adapter-health"], ["History", "history"]].map(([label, target]) => <a className={`nav-link ${activeSection === target ? "active" : ""}`} href={`#${target}`} onClick={() => { setActiveSection(target); setMobileNavOpen(false); }} key={target}>{label}</a>)}

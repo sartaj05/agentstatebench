@@ -178,6 +178,34 @@ def test_workspace_label_can_be_read_and_updated() -> None:
     assert client.get("/api/workspace").json()["name"] == "Interview workspace"
 
 
+def test_project_crud_and_workspace_selection() -> None:
+    client = TestClient(create_app("examples/local-benchmark.json"))
+
+    initial = client.get("/api/projects")
+    created = client.post(
+        "/api/projects",
+        json={"name": "Interview project", "description": "Demo workspace"},
+    )
+    selected = client.put(
+        "/api/workspace",
+        json={"name": "Interview workspace", "project_id": created.json()["id"]},
+    )
+    fetched = client.get(f"/api/projects/{created.json()['id']}")
+    updated = client.put(
+        f"/api/projects/{created.json()['id']}",
+        json={"name": "Updated project", "description": "Updated description"},
+    )
+    deleted = client.delete(f"/api/projects/{created.json()['id']}")
+
+    assert initial.status_code == 200
+    assert initial.json()["projects"][0]["id"] == "default"
+    assert created.status_code == 201
+    assert selected.json()["project_id"] == created.json()["id"]
+    assert fetched.json()["name"] == "Interview project"
+    assert updated.json()["name"] == "Updated project"
+    assert deleted.json() == {"deleted": True, "project_id": created.json()["id"]}
+
+
 def test_history_can_archive_reports_and_reload_them(tmp_path) -> None:
     history_dir = tmp_path / "history"
     client = TestClient(create_app("examples/local-benchmark.json", history_dir=history_dir))

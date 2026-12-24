@@ -76,6 +76,27 @@ class WorkspaceRequest(BaseModel):
     """Workspace label used by the local dashboard session."""
 
     name: str = Field(min_length=1, max_length=100)
+    project_id: str | None = None
+
+
+class ProjectRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+    description: str = Field(default="", max_length=500)
+    config_path: str | None = None
+
+
+class ProjectResponse(BaseModel):
+    id: str
+    name: str
+    description: str
+    config_path: str | None = None
+    created_at: float
+    updated_at: float
+
+
+class ProjectListResponse(BaseModel):
+    active_project_id: str
+    projects: list[ProjectResponse]
 
 
 class ScenarioConfigRequest(BaseModel):
@@ -106,6 +127,7 @@ class HealthResponse(BaseModel):
 
 class WorkspaceResponse(BaseModel):
     name: str
+    project_id: str | None = None
     project: str | None = None
     config_path: str | None = None
     scenario_count: int | None = None
@@ -250,6 +272,8 @@ class ApiState:
     report_order: list[str] = field(default_factory=list)
     jobs: dict[str, RunJob] = field(default_factory=dict)
     workspace_name: str = ""
+    projects: dict[str, dict[str, Any]] = field(default_factory=dict)
+    active_project_id: str = "default"
     history_dir: Path | None = None
     settings_path: Path | None = None
     scenario_overrides: dict[str, dict[str, Any]] = field(default_factory=dict)
@@ -414,6 +438,14 @@ class ApiState:
         workspace_name = data.get("workspace_name")
         if isinstance(workspace_name, str):
             self.workspace_name = workspace_name
+        projects = data.get("projects")
+        if isinstance(projects, dict):
+            self.projects = {
+                str(key): value for key, value in projects.items() if isinstance(value, dict)
+            }
+        active_project_id = data.get("active_project_id")
+        if isinstance(active_project_id, str):
+            self.active_project_id = active_project_id
         overrides = data.get("scenario_overrides")
         if isinstance(overrides, dict):
             self.scenario_overrides = {
@@ -426,6 +458,8 @@ class ApiState:
         self.settings_path.parent.mkdir(parents=True, exist_ok=True)
         payload = {
             "workspace_name": self.workspace_name,
+            "projects": self.projects,
+            "active_project_id": self.active_project_id,
             "scenario_overrides": self.scenario_overrides,
         }
         self.settings_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
@@ -446,6 +480,27 @@ def _load_requested_config(value: str | None, state: ApiState):
         return path, load_config(path)
     except (FileNotFoundError, ValueError) as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+def _default_project(state: ApiState) -> dict[str, Any]:
+    try:
+        benchmark_config = load_config(state.config_path)
+        name = benchmark_config.project
+    except (FileNotFoundError, ValueError):
+        name = "AgentStateBench project"
+    now = time.time()
+    return {
+        "id": "default",
+        "name": state.workspace_name or name,
+        "description": "Default local benchmark project",
+        "config_path": str(state.config_path),
+        "created_at": now,
+        "updated_at": now,
+    }
+
+
+def _project_records(state: ApiState) -> list[dict[str, Any]]:
+    return list(state.projects.values()) or [_default_project(state)]
 
 
 def _scenario_data(scenario) -> dict[str, Any]:
@@ -689,6 +744,7 @@ def create_app(
         _, benchmark_config = _load_requested_config(None, state)
         return {
             "name": state.workspace_name or benchmark_config.project,
+            "project_id": state.active_project_id,
             "project": benchmark_config.project,
             "config_path": str(state.config_path),
             "scenario_count": len(benchmark_config.scenarios),
@@ -700,9 +756,83 @@ def create_app(
         response_model_exclude_none=True,
     )
     def update_workspace(request: WorkspaceRequest) -> WorkspaceResponse:
+        if request.project_id is not None and request.project_id not in {
+            project["id"] for project in _project_records(state)
+        }:
+            raise HTTPException(status_code=404, detail=f"Unknown project id: {request.project_id}")
         state.workspace_name = request.name.strip()
+        if request.project_id is not None:
+            state.active_project_id = request.project_id
         state.save_settings()
-        return {"name": state.workspace_name}
+        result: dict[str, Any] = {"name": state.workspace_name}
+        if request.project_id is not None:
+            result["project_id"] = state.active_project_id
+        return result
+
+    @app.get("/api/projects", response_model=ProjectListResponse)
+    def list_projects() -> ProjectListResponse:
+        projects = _project_records(state)
+        active_project_id = state.active_project_id
+        if active_project_id not in {project["id"] for project in projects}:
+            active_project_id = projects[0]["id"]
+        return {"active_project_id": active_project_id, "projects": projects}
+
+    @app.post("/api/projects", response_model=ProjectResponse, status_code=201)
+    def create_project(request: ProjectRequest) -> ProjectResponse:
+        base_id = re.sub(r"[^a-z0-9]+", "-", request.name.lower()).strip("-") or "project"
+        project_id = base_id
+        while project_id in state.projects or project_id == "default":
+            project_id = f"{base_id}-{uuid4().hex[:6]}"
+        now = time.time()
+        project = {
+            "id": project_id,
+            "name": request.name.strip(),
+            "description": request.description.strip(),
+            "config_path": request.config_path,
+            "created_at": now,
+            "updated_at": now,
+        }
+        state.projects[project_id] = project
+        state.active_project_id = project_id
+        state.save_settings()
+        return project
+
+    @app.get("/api/projects/{project_id}", response_model=ProjectResponse)
+    def get_project(project_id: str) -> ProjectResponse:
+        project = state.projects.get(project_id)
+        if project is None and project_id == "default" and not state.projects:
+            project = _default_project(state)
+        if project is None:
+            raise HTTPException(status_code=404, detail=f"Unknown project id: {project_id}")
+        return project
+
+    @app.put("/api/projects/{project_id}", response_model=ProjectResponse)
+    def update_project(project_id: str, request: ProjectRequest) -> ProjectResponse:
+        project = state.projects.get(project_id)
+        if project is None and project_id == "default" and not state.projects:
+            project = _default_project(state)
+            state.projects[project_id] = project
+        if project is None:
+            raise HTTPException(status_code=404, detail=f"Unknown project id: {project_id}")
+        project.update(
+            name=request.name.strip(),
+            description=request.description.strip(),
+            config_path=request.config_path,
+            updated_at=time.time(),
+        )
+        state.save_settings()
+        return project
+
+    @app.delete("/api/projects/{project_id}")
+    def delete_project(project_id: str) -> dict[str, Any]:
+        if project_id == "default":
+            raise HTTPException(status_code=409, detail="The default project cannot be deleted")
+        if state.projects.pop(project_id, None) is None:
+            raise HTTPException(status_code=404, detail=f"Unknown project id: {project_id}")
+        if state.active_project_id == project_id:
+            state.active_project_id = "default"
+        state.save_settings()
+        return {"deleted": True, "project_id": project_id}
 
     @app.get("/api/config", response_model=ConfigResponse)
     def config() -> ConfigResponse:
