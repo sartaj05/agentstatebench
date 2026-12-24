@@ -290,6 +290,57 @@ def test_scenario_config_metadata_can_be_updated() -> None:
     )
 
 
+def test_scenario_suites_group_scenarios_and_can_drive_runs() -> None:
+    client = TestClient(create_app("examples/local-benchmark.json"))
+
+    created = client.post(
+        "/api/suites",
+        json={
+            "name": "Core smoke",
+            "description": "Fast migration smoke checks",
+            "scenario_ids": ["memory-recall", "behavior-echo"],
+        },
+    )
+
+    assert created.status_code == 201
+    suite = created.json()
+    assert suite["scenario_count"] == 2
+    assert suite["categories"] == ["behavior", "memory"]
+    assert client.get("/api/suites").json()["suites"][0]["id"] == suite["id"]
+    assert suite["id"] in client.get("/api/scenarios").json()["scenarios"][0]["suite_ids"]
+
+    report = client.post("/api/runs", json={"suite_id": suite["id"]})
+
+    assert report.status_code == 200
+    assert {item["scenario_id"] for item in report.json()["comparisons"]} == {
+        "memory-recall",
+        "behavior-echo",
+    }
+
+    updated = client.put(
+        f"/api/suites/{suite['id']}",
+        json={"name": "Core smoke v2", "scenario_ids": ["memory-recall"]},
+    )
+    assert updated.status_code == 200
+    assert updated.json()["scenario_count"] == 1
+
+    deleted = client.delete(f"/api/suites/{suite['id']}")
+    assert deleted.status_code == 204
+    assert client.get("/api/suites").json()["suites"] == []
+
+
+def test_scenario_suite_rejects_unknown_scenarios() -> None:
+    client = TestClient(create_app("examples/local-benchmark.json"))
+
+    response = client.post(
+        "/api/suites",
+        json={"name": "Invalid", "scenario_ids": ["missing-scenario"]},
+    )
+
+    assert response.status_code == 400
+    assert "Unknown scenario" in response.json()["detail"]
+
+
 def test_workspace_and_scenario_settings_survive_api_restart(tmp_path) -> None:
     settings_path = tmp_path / "settings.json"
     client = TestClient(create_app("examples/local-benchmark.json"))

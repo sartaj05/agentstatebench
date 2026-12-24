@@ -50,6 +50,7 @@ class RunRequest(BaseModel):
     """Options accepted by the benchmark run endpoint."""
 
     config_path: str | None = None
+    suite_id: str | None = None
     category: str | None = None
     scenario_ids: list[str] = Field(default_factory=list)
     tags: list[str] = Field(default_factory=list)
@@ -124,6 +125,27 @@ class ScenarioConfigRequest(BaseModel):
     enabled: bool | None = None
 
 
+class ScenarioSuiteRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+    description: str = Field(default="", max_length=500)
+    scenario_ids: list[str] = Field(default_factory=list, min_length=1)
+
+
+class ScenarioSuiteResponse(BaseModel):
+    id: str
+    name: str
+    description: str
+    scenario_ids: list[str]
+    scenario_count: int
+    categories: list[str]
+    created_at: float
+    updated_at: float
+
+
+class ScenarioSuiteListResponse(BaseModel):
+    suites: list[ScenarioSuiteResponse]
+
+
 class HealthResponse(BaseModel):
     status: str
     service: str
@@ -188,6 +210,7 @@ class ScenarioResponse(BaseModel):
     description: str | None = None
     tags: list[str]
     enabled: bool | None = None
+    suite_ids: list[str] = Field(default_factory=list)
 
 
 class ScenarioConfigListResponse(BaseModel):
@@ -307,6 +330,7 @@ class ApiState:
     projects: dict[str, dict[str, Any]] = field(default_factory=dict)
     active_project_id: str = "default"
     profiles: dict[str, dict[str, Any]] = field(default_factory=dict)
+    suites: dict[str, dict[str, Any]] = field(default_factory=dict)
     history_dir: Path | None = None
     settings_path: Path | None = None
     scenario_overrides: dict[str, dict[str, Any]] = field(default_factory=dict)
@@ -484,6 +508,11 @@ class ApiState:
             self.profiles = {
                 str(key): value for key, value in profiles.items() if isinstance(value, dict)
             }
+        suites = data.get("suites")
+        if isinstance(suites, dict):
+            self.suites = {
+                str(key): value for key, value in suites.items() if isinstance(value, dict)
+            }
         overrides = data.get("scenario_overrides")
         if isinstance(overrides, dict):
             self.scenario_overrides = {
@@ -499,6 +528,7 @@ class ApiState:
             "projects": self.projects,
             "active_project_id": self.active_project_id,
             "profiles": self.profiles,
+            "suites": self.suites,
             "scenario_overrides": self.scenario_overrides,
         }
         self.settings_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
@@ -542,13 +572,46 @@ def _project_records(state: ApiState) -> list[dict[str, Any]]:
     return list(state.projects.values()) or [_default_project(state)]
 
 
-def _scenario_data(scenario) -> dict[str, Any]:
-    return {
+def _scenario_data(scenario, *, suite_ids: list[str] | None = None) -> dict[str, Any]:
+    data = {
         "id": scenario.id,
         "category": scenario.category.value,
         "description": scenario.description,
         "tags": list(scenario.tags),
     }
+    if suite_ids is not None:
+        data["suite_ids"] = suite_ids
+    return data
+
+
+def _suite_data(suite: dict[str, Any], scenarios: tuple[Any, ...]) -> dict[str, Any]:
+    scenario_ids = list(suite.get("scenario_ids", []))
+    by_id = {scenario.id: scenario for scenario in scenarios}
+    categories = sorted({by_id[item].category.value for item in scenario_ids if item in by_id})
+    return {
+        "id": str(suite["id"]),
+        "name": str(suite.get("name", suite["id"])),
+        "description": str(suite.get("description", "")),
+        "scenario_ids": scenario_ids,
+        "scenario_count": len([item for item in scenario_ids if item in by_id]),
+        "categories": categories,
+        "created_at": float(suite.get("created_at", 0)),
+        "updated_at": float(suite.get("updated_at", 0)),
+    }
+
+
+def _validate_suite_scenarios(requested_ids: list[str], scenarios: tuple[Any, ...]) -> list[str]:
+    unique_ids = list(dict.fromkeys(requested_ids))
+    available_ids = {scenario.id for scenario in scenarios}
+    missing = sorted(set(unique_ids) - available_ids)
+    if missing:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unknown scenario id(s): {', '.join(missing)}",
+        )
+    if not unique_ids:
+        raise HTTPException(status_code=400, detail="A suite must contain at least one scenario")
+    return unique_ids
 
 
 def _effective_scenarios(benchmark_config, state: ApiState):
@@ -583,11 +646,25 @@ def _run_summary(report: dict[str, Any]) -> dict[str, Any]:
 def _prepare_run(request: RunRequest, state: ApiState):
     path, benchmark_config = _load_requested_config(request.config_path, state)
     configured_scenarios = _effective_scenarios(benchmark_config, state)
+    suite_scenario_ids: tuple[str, ...] = ()
+    if request.suite_id:
+        suite = state.suites.get(request.suite_id)
+        if suite is None:
+            raise HTTPException(status_code=404, detail=f"Unknown suite id: {request.suite_id}")
+        suite_scenario_ids = tuple(suite.get("scenario_ids", []))
+        if request.scenario_ids:
+            requested_ids = set(request.scenario_ids)
+            suite_scenario_ids = tuple(item for item in suite_scenario_ids if item in requested_ids)
+            if not suite_scenario_ids:
+                raise HTTPException(
+                    status_code=400,
+                    detail="Scenario ids do not overlap with the selected suite",
+                )
     try:
         selected = select_scenarios(
             configured_scenarios,
             category=request.category,
-            scenario_ids=tuple(request.scenario_ids),
+            scenario_ids=suite_scenario_ids or tuple(request.scenario_ids),
             tags=tuple(request.tags),
             exclude_scenario_ids=tuple(request.excluded_scenario_ids),
             exclude_tags=tuple(request.excluded_tags),
@@ -1004,12 +1081,71 @@ def create_app(
             "adapters": adapters,
         }
 
+    @app.get("/api/suites", response_model=ScenarioSuiteListResponse)
+    def list_suites() -> ScenarioSuiteListResponse:
+        _, benchmark_config = _load_requested_config(None, state)
+        return {
+            "suites": [
+                _suite_data(suite, benchmark_config.scenarios)
+                for suite in state.suites.values()
+            ]
+        }
+
+    @app.post("/api/suites", response_model=ScenarioSuiteResponse, status_code=201)
+    def create_suite(request: ScenarioSuiteRequest) -> dict[str, Any]:
+        _, benchmark_config = _load_requested_config(None, state)
+        scenario_ids = _validate_suite_scenarios(request.scenario_ids, benchmark_config.scenarios)
+        now = time.time()
+        suite = {
+            "id": f"suite-{uuid4().hex[:10]}",
+            "name": request.name.strip(),
+            "description": request.description.strip(),
+            "scenario_ids": scenario_ids,
+            "created_at": now,
+            "updated_at": now,
+        }
+        state.suites[suite["id"]] = suite
+        state.save_settings()
+        return _suite_data(suite, benchmark_config.scenarios)
+
+    @app.put("/api/suites/{suite_id}", response_model=ScenarioSuiteResponse)
+    def update_suite(suite_id: str, request: ScenarioSuiteRequest) -> dict[str, Any]:
+        _, benchmark_config = _load_requested_config(None, state)
+        suite = state.suites.get(suite_id)
+        if suite is None:
+            raise HTTPException(status_code=404, detail=f"Unknown suite id: {suite_id}")
+        suite.update(
+            {
+                "name": request.name.strip(),
+                "description": request.description.strip(),
+                "scenario_ids": _validate_suite_scenarios(
+                    request.scenario_ids, benchmark_config.scenarios
+                ),
+                "updated_at": time.time(),
+            }
+        )
+        state.save_settings()
+        return _suite_data(suite, benchmark_config.scenarios)
+
+    @app.delete("/api/suites/{suite_id}", status_code=204)
+    def delete_suite(suite_id: str) -> Response:
+        if suite_id not in state.suites:
+            raise HTTPException(status_code=404, detail=f"Unknown suite id: {suite_id}")
+        del state.suites[suite_id]
+        state.save_settings()
+        return Response(status_code=204)
+
     @app.get("/api/scenario-config", response_model=ScenarioConfigListResponse)
     def scenario_config() -> ScenarioConfigListResponse:
         _, benchmark_config = _load_requested_config(None, state)
         configured = []
         for scenario in benchmark_config.scenarios:
-            item = _scenario_data(scenario)
+            suite_ids = [
+                suite_id
+                for suite_id, suite in state.suites.items()
+                if scenario.id in suite.get("scenario_ids", [])
+            ]
+            item = _scenario_data(scenario, suite_ids=suite_ids)
             override = state.scenario_overrides.get(scenario.id, {})
             item["description"] = override.get("description", scenario.description)
             item["tags"] = list(override.get("tags", scenario.tags))
@@ -1043,7 +1179,14 @@ def create_app(
             description=override.get("description", scenario.description),
             tags=tuple(override.get("tags", scenario.tags)),
         )
-        result = _scenario_data(scenario)
+        result = _scenario_data(
+            scenario,
+            suite_ids=[
+                suite_id
+                for suite_id, suite in state.suites.items()
+                if scenario.id in suite.get("scenario_ids", [])
+            ],
+        )
         result["enabled"] = state.scenario_overrides[scenario_id]["enabled"]
         return result
 
@@ -1065,7 +1208,17 @@ def create_app(
         return {
             "project": benchmark_config.project,
             "count": len(selected),
-            "scenarios": [_scenario_data(scenario) for scenario in selected],
+            "scenarios": [
+                _scenario_data(
+                    scenario,
+                    suite_ids=[
+                        suite_id
+                        for suite_id, suite in state.suites.items()
+                        if scenario.id in suite.get("scenario_ids", [])
+                    ],
+                )
+                for scenario in selected
+            ],
         }
 
     @app.post("/api/runs")

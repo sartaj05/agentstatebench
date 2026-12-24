@@ -134,6 +134,8 @@ function App() {
   const [projects, setProjects] = useState([]);
   const [profiles, setProfiles] = useState([]);
   const [selectedProfileId, setSelectedProfileId] = useState("");
+  const [suites, setSuites] = useState([]);
+  const [runSuite, setRunSuite] = useState("");
   const [configDraft, setConfigDraft] = useState("");
   const [configValidation, setConfigValidation] = useState(null);
   const [theme, setTheme] = useState(() => localStorage.getItem("agentstatebench-theme") || "dark");
@@ -277,6 +279,17 @@ function App() {
     }
   }
 
+  async function loadSuites() {
+    try {
+      const response = await apiFetch(`${API_BASE_URL}/api/suites`);
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.detail || "Suites request failed");
+      setSuites(payload.suites || []);
+    } catch {
+      setSuites([]);
+    }
+  }
+
   async function loadConfigDraft() {
     try {
       const response = await apiFetch(`${API_BASE_URL}/api/config/raw`);
@@ -303,6 +316,7 @@ function App() {
 
   function applyProfile(profile) {
     setSelectedProfileId(profile.id);
+    setRunSuite(profile.options?.suite_id || "");
     setRunPreset(profile.options?.category || "all");
     setRunOptions({
       repeat: String(profile.options?.repeat || 1),
@@ -316,7 +330,7 @@ function App() {
     const name = window.prompt("Profile name");
     if (!name?.trim()) return;
     try {
-      const response = await apiFetch(`${API_BASE_URL}/api/profiles`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: name.trim(), options: { category: runPreset === "all" ? null : runPreset, repeat: Number(runOptions.repeat), dry_run_migration: runOptions.dryRunMigration, fail_fast: runOptions.failFast } }) });
+      const response = await apiFetch(`${API_BASE_URL}/api/profiles`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: name.trim(), options: { suite_id: runSuite || null, category: runPreset === "all" ? null : runPreset, repeat: Number(runOptions.repeat), dry_run_migration: runOptions.dryRunMigration, fail_fast: runOptions.failFast } }) });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload.detail || "Profile save failed");
       setProfiles((current) => [...current, payload]);
@@ -324,6 +338,41 @@ function App() {
       showNotice("Profile saved");
     } catch (profileError) {
       setError(`Could not save profile: ${profileError.message}`);
+    }
+  }
+
+  async function createSuite() {
+    const name = window.prompt("Suite name");
+    if (!name?.trim()) return;
+    const scenarioIds = (rawReport.comparisons || []).map((comparison) => comparison.scenario_id);
+    if (!scenarioIds.length) {
+      setError("Load a report with scenarios before creating a suite.");
+      return;
+    }
+    try {
+      const response = await apiFetch(`${API_BASE_URL}/api/suites`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: name.trim(), description: "Created from the current dashboard scenarios", scenario_ids: scenarioIds }) });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.detail || "Suite creation failed");
+      setSuites((current) => [...current, payload]);
+      setRunSuite(payload.id);
+      showNotice("Scenario suite created");
+    } catch (suiteError) {
+      setError(`Could not create suite: ${suiteError.message}`);
+    }
+  }
+
+  async function deleteSuite(suiteId) {
+    try {
+      const response = await apiFetch(`${API_BASE_URL}/api/suites/${suiteId}`, { method: "DELETE" });
+      if (!response.ok) {
+        const payload = await response.json().catch(() => ({}));
+        throw new Error(payload.detail || "Suite deletion failed");
+      }
+      setSuites((current) => current.filter((suite) => suite.id !== suiteId));
+      setRunSuite((current) => current === suiteId ? "" : current);
+      showNotice("Scenario suite deleted");
+    } catch (suiteError) {
+      setError(`Could not delete suite: ${suiteError.message}`);
     }
   }
 
@@ -470,6 +519,7 @@ function App() {
       loadWorkspace(),
       loadProjects(),
       loadProfiles(),
+      loadSuites(),
       loadConfigDraft(),
       loadScenarioConfig(),
     ]).finally(() => setIsBootstrapping(false));
@@ -749,7 +799,7 @@ function App() {
       const response = await apiFetch(`${API_BASE_URL}/api/runs/jobs`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ category: runPreset === "all" ? null : runPreset, repeat: Number(runOptions.repeat), dry_run_migration: runOptions.dryRunMigration, fail_fast: runOptions.failFast }),
+        body: JSON.stringify({ suite_id: runSuite || null, category: runPreset === "all" ? null : runPreset, repeat: Number(runOptions.repeat), dry_run_migration: runOptions.dryRunMigration, fail_fast: runOptions.failFast }),
       });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) {
@@ -807,7 +857,7 @@ function App() {
         <div className="workspace-control"><span className="eyebrow">Project</span><select value={workspace.project_id || "default"} onChange={selectProject} aria-label="Project"><option value="default">Default project</option>{projects.filter((project) => project.id !== "default").map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}</select><span className="eyebrow">Workspace</span><div><input value={workspaceDraft} onChange={(event) => setWorkspaceDraft(event.target.value)} aria-label="Workspace name" /><button className="button secondary compact" onClick={saveWorkspace}>Save</button></div><small>{workspace.project || "Local benchmark project"}</small></div>
         <button className="mobile-nav-toggle" onClick={() => setMobileNavOpen((current) => !current)} aria-expanded={mobileNavOpen}>Menu {mobileNavOpen ? "×" : "☰"}</button>
         <nav>
-          {[["Overview", "overview"], ["Scenarios", "scenarios"], ["Security", "security-overview"], ["Performance", "performance-overview"], ["Compare", "compare"], ["Quality gates", "quality-gates"], ["Scenario config", "scenario-config"], ["Config editor", "config-editor"], ["Adapters", "adapter-health"], ["History", "history"]].map(([label, target]) => <a className={`nav-link ${activeSection === target ? "active" : ""}`} href={`#${target}`} onClick={() => { setActiveSection(target); setMobileNavOpen(false); }} key={target}>{label}</a>)}
+          {[["Overview", "overview"], ["Scenarios", "scenarios"], ["Security", "security-overview"], ["Performance", "performance-overview"], ["Compare", "compare"], ["Quality gates", "quality-gates"], ["Scenario config", "scenario-config"], ["Suites", "suites"], ["Config editor", "config-editor"], ["Adapters", "adapter-health"], ["History", "history"]].map(([label, target]) => <a className={`nav-link ${activeSection === target ? "active" : ""}`} href={`#${target}`} onClick={() => { setActiveSection(target); setMobileNavOpen(false); }} key={target}>{label}</a>)}
         </nav>
         <div className="sidebar-note">
           <span className={`pulse-dot ${apiStatus?.status === "offline" ? "offline-dot" : ""}`} />
@@ -848,7 +898,7 @@ function App() {
 
         {isBootstrapping && <div className="loading-strip" role="status" aria-live="polite"><span className="loading-spinner" /> Syncing dashboard data…</div>}
 
-        {runOptionsOpen && <div className="run-options"><label>Profile<select value={selectedProfileId} onChange={(event) => { const profile = profiles.find((item) => item.id === event.target.value); if (profile) applyProfile(profile); else setSelectedProfileId(""); }}><option value="">Custom run</option>{profiles.map((profile) => <option key={profile.id} value={profile.id}>{profile.name}</option>)}</select></label><button className="button secondary compact" onClick={saveProfile}>Save profile</button><label>Repeat<input type="number" min="1" max="20" value={runOptions.repeat} onChange={(event) => setRunOptions((current) => ({ ...current, repeat: event.target.value }))} /></label><label className="checkbox-label"><input type="checkbox" checked={runOptions.dryRunMigration} onChange={(event) => setRunOptions((current) => ({ ...current, dryRunMigration: event.target.checked }))} /> Dry-run migration</label><label className="checkbox-label"><input type="checkbox" checked={runOptions.failFast} onChange={(event) => setRunOptions((current) => ({ ...current, failFast: event.target.checked }))} /> Fail fast</label></div>}
+        {runOptionsOpen && <div className="run-options"><label>Profile<select value={selectedProfileId} onChange={(event) => { const profile = profiles.find((item) => item.id === event.target.value); if (profile) applyProfile(profile); else setSelectedProfileId(""); }}><option value="">Custom run</option>{profiles.map((profile) => <option key={profile.id} value={profile.id}>{profile.name}</option>)}</select></label><label>Scenario suite<select value={runSuite} onChange={(event) => setRunSuite(event.target.value)}><option value="">All configured scenarios</option>{suites.map((suite) => <option key={suite.id} value={suite.id}>{suite.name} ({suite.scenario_count})</option>)}</select></label><button className="button secondary compact" onClick={saveProfile}>Save profile</button><label>Repeat<input type="number" min="1" max="20" value={runOptions.repeat} onChange={(event) => setRunOptions((current) => ({ ...current, repeat: event.target.value }))} /></label><label className="checkbox-label"><input type="checkbox" checked={runOptions.dryRunMigration} onChange={(event) => setRunOptions((current) => ({ ...current, dryRunMigration: event.target.checked }))} /> Dry-run migration</label><label className="checkbox-label"><input type="checkbox" checked={runOptions.failFast} onChange={(event) => setRunOptions((current) => ({ ...current, failFast: event.target.checked }))} /> Fail fast</label></div>}
 
         {error && <div className="alert">{error}</div>}
         {notice && <div className="toast" role="status" aria-live="polite">{notice}</div>}
@@ -932,6 +982,11 @@ function App() {
           <div className="scenario-config-controls"><label>Scenario<select value={editingScenario} onChange={(event) => { const value = event.target.value; const selectedConfig = scenarioConfig.find((scenario) => scenario.id === value); setEditingScenario(value); setScenarioDraft({ description: selectedConfig?.description || "", tags: (selectedConfig?.tags || []).join(", "), enabled: selectedConfig?.enabled !== false }); }}><option value="">Select scenario</option>{scenarioConfig.map((scenario) => <option key={scenario.id} value={scenario.id}>{scenario.id}{scenario.enabled === false ? " (disabled)" : ""}</option>)}</select></label><label>Description<input value={scenarioDraft.description} onChange={(event) => setScenarioDraft((current) => ({ ...current, description: event.target.value }))} placeholder="What this scenario verifies" /></label><label>Tags<input value={scenarioDraft.tags} onChange={(event) => setScenarioDraft((current) => ({ ...current, tags: event.target.value }))} placeholder="smoke, memory" /></label><label className="checkbox-label"><input type="checkbox" checked={scenarioDraft.enabled} onChange={(event) => setScenarioDraft((current) => ({ ...current, enabled: event.target.checked }))} /> Enabled for future runs</label></div>
           <div className="scenario-tag-tools"><div className="scenario-tag-list">{scenarioDraft.tags.split(",").map((tag) => tag.trim()).filter(Boolean).map((tag) => <button className="tag-chip" type="button" key={tag} onClick={() => removeScenarioTag(tag)} title={`Remove ${tag}`}>{tag} ×</button>)}</div><div className="tag-suggestions"><span>Quick tags</span>{scenarioTagOptions.map((tag) => <button className="tag-suggestion" type="button" key={tag} onClick={() => addScenarioTag(tag)} disabled={scenarioDraft.tags.split(",").map((item) => item.trim()).includes(tag)}>+ {tag}</button>)}</div></div>
           <p className="subtle">Changes apply to this API session and are used by future runs.</p>
+        </section>
+
+        <section id="suites" className="panel suites-panel">
+          <div className="panel-heading"><div><p className="eyebrow">Reusable groups</p><h3>Scenario suites</h3></div><button className="button primary compact" onClick={createSuite}>Create from current report</button></div>
+          {suites.length ? <div className="suite-grid">{suites.map((suite) => <article className={`suite-card ${runSuite === suite.id ? "selected-suite" : ""}`} key={suite.id}><div className="suite-card-heading"><strong>{suite.name}</strong><span>{suite.scenario_count} scenarios</span></div><p>{suite.description || "Reusable scenario group"}</p><div className="suite-categories">{suite.categories.map((category) => <span className="category-pill" key={category}>{category}</span>)}</div><div className="suite-actions"><button className="button secondary compact" onClick={() => { setRunSuite(suite.id); showNotice(`Suite selected: ${suite.name}`); }}>Use for next run</button><button className="row-action" onClick={() => deleteSuite(suite.id)}>Delete</button></div></article>)}</div> : <div className="empty-state"><span>+</span><div><strong>No suites yet</strong><p>Create a reusable group from the scenarios in the current report.</p></div></div>}
         </section>
 
         <section id="config-editor" className="panel config-editor-panel">
