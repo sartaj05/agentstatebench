@@ -139,6 +139,7 @@ function App() {
   const [schedules, setSchedules] = useState([]);
   const [configDraft, setConfigDraft] = useState("");
   const [configValidation, setConfigValidation] = useState(null);
+  const [configSaving, setConfigSaving] = useState(false);
   const [theme, setTheme] = useState(() => localStorage.getItem("agentstatebench-theme") || "dark");
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [activeSection, setActiveSection] = useState(() => window.location.hash.slice(1) || "overview");
@@ -323,6 +324,30 @@ function App() {
       showNotice(payload.valid ? "Configuration is valid" : "Configuration has errors");
     } catch (configError) {
       setConfigValidation({ valid: false, errors: [configError.message] });
+    }
+  }
+
+  async function saveConfigDraft() {
+    let config;
+    try {
+      config = JSON.parse(configDraft);
+    } catch (configError) {
+      setConfigValidation({ valid: false, errors: [configError.message] });
+      return;
+    }
+    setConfigSaving(true);
+    try {
+      const response = await apiFetch(`${API_BASE_URL}/api/config`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ config }) });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.detail || payload.message || "Config save request failed");
+      setConfigDraft(JSON.stringify(payload.config, null, 2));
+      setConfigValidation(payload);
+      await Promise.all([loadWorkspace(), loadScenarioConfig(), loadAdapterHealth(true)]);
+      showNotice("Configuration saved and applied");
+    } catch (configError) {
+      setConfigValidation({ valid: false, errors: [configError.message] });
+    } finally {
+      setConfigSaving(false);
     }
   }
 
@@ -1048,7 +1073,7 @@ function App() {
         </section>
 
         <section id="config-editor" className="panel config-editor-panel">
-          <div className="panel-heading"><div><p className="eyebrow">Configuration authoring</p><h3>JSON config editor</h3></div><button className="button primary compact" onClick={validateConfigDraft}>Validate</button></div>
+          <div className="panel-heading"><div><p className="eyebrow">Configuration authoring</p><h3>JSON config editor</h3></div><div className="config-editor-actions"><button className="button secondary compact" onClick={validateConfigDraft}>Validate</button><button className="button primary compact" onClick={saveConfigDraft} disabled={configSaving}>{configSaving ? "Saving..." : "Save & apply"}</button></div></div>
           <textarea className="config-editor-textarea" value={configDraft} onChange={(event) => { setConfigDraft(event.target.value); setConfigValidation(null); }} aria-label="Benchmark configuration JSON" spellCheck="false" />
           {configValidation && <div className={`config-validation ${configValidation.valid ? "valid" : "invalid"}`}><strong>{configValidation.valid ? "Configuration is valid" : "Configuration needs attention"}</strong>{configValidation.valid ? <span>{configValidation.summary?.scenario_count || 0} scenarios · schema {configValidation.summary?.schema_version}</span> : <ul>{configValidation.errors.map((item) => <li key={item}>{item}</li>)}</ul>}</div>}
         </section>

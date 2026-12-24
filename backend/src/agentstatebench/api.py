@@ -223,6 +223,11 @@ class ConfigValidationResponse(BaseModel):
     summary: dict[str, Any] | None = None
 
 
+class ConfigSaveResponse(ConfigValidationResponse):
+    path: str
+    config: dict[str, Any]
+
+
 class AdapterHealthResponse(BaseModel):
     status: str
     config_path: str
@@ -1089,6 +1094,48 @@ def create_app(
                 "schema_version": config.schema_version,
                 "scenario_count": len(config.scenarios),
             },
+        }
+
+    @app.put("/api/config", response_model=ConfigSaveResponse)
+    def save_config(request: ConfigValidationRequest) -> ConfigSaveResponse:
+        try:
+            config = BenchmarkConfig.from_dict(request.config)
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=f"Invalid benchmark config: {exc}") from exc
+
+        path = _config_path(None, state)
+        if str(path) == "-":
+            raise HTTPException(
+                status_code=400,
+                detail="Cannot save a configuration read from stdin",
+            )
+        temporary_path = path.with_name(f".{path.name}.tmp")
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            temporary_path.write_text(
+                json.dumps(request.config, indent=2) + "\n",
+                encoding="utf-8",
+            )
+            temporary_path.replace(path)
+        except OSError as exc:
+            raise HTTPException(
+                status_code=500,
+                detail=f"Could not save benchmark config: {exc}",
+            ) from exc
+        finally:
+            if temporary_path.exists():
+                temporary_path.unlink()
+
+        return {
+            "valid": True,
+            "errors": [],
+            "summary": {
+                "project": config.project,
+                "schema_version": config.schema_version,
+                "scenario_count": len(config.scenarios),
+            },
+            "path": str(path),
+            "config": request.config,
         }
 
     @app.get("/api/adapters/health", response_model=AdapterHealthResponse)

@@ -244,6 +244,37 @@ def test_config_editor_can_validate_raw_json() -> None:
     assert invalid.json()["errors"]
 
 
+def test_config_editor_can_save_and_apply_valid_json(tmp_path) -> None:
+    config_path = tmp_path / "benchmark.json"
+    source = Path("examples/local-benchmark.json").read_text(encoding="utf-8")
+    config_path.write_text(source, encoding="utf-8")
+    client = TestClient(create_app(config_path))
+    config = client.get("/api/config/raw").json()["config"]
+    config["project"] = "Saved config project"
+
+    saved = client.put("/api/config", json={"config": config})
+
+    assert saved.status_code == 200
+    assert saved.json()["valid"] is True
+    assert saved.json()["summary"]["project"] == "Saved config project"
+    assert client.get("/api/config").json()["project"] == "Saved config project"
+    assert client.get("/api/config/raw").json()["config"]["project"] == (
+        "Saved config project"
+    )
+
+
+def test_config_editor_does_not_overwrite_invalid_json(tmp_path) -> None:
+    config_path = tmp_path / "benchmark.json"
+    source = Path("examples/local-benchmark.json").read_text(encoding="utf-8")
+    config_path.write_text(source, encoding="utf-8")
+    client = TestClient(create_app(config_path))
+
+    response = client.put("/api/config", json={"config": {"project": "broken"}})
+
+    assert response.status_code == 400
+    assert client.get("/api/config").json()["project"] == "AgentStateBench local demo"
+
+
 def test_history_can_archive_reports_and_reload_them(tmp_path) -> None:
     history_dir = tmp_path / "history"
     client = TestClient(create_app("examples/local-benchmark.json", history_dir=history_dir))
