@@ -1,7 +1,14 @@
 import { Component, useEffect, useMemo, useRef, useState } from "react";
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "";
+const API_KEY = import.meta.env.VITE_API_KEY || "";
 const API_DOCS_URL = `${API_BASE_URL || "http://127.0.0.1:8000"}/docs`;
+
+function apiFetch(input, options = {}) {
+  const headers = new Headers(options.headers || {});
+  if (API_KEY) headers.set("X-API-Key", API_KEY);
+  return fetch(input, { ...options, headers });
+}
 
 const demoReport = {
   project: "AgentStateBench local demo",
@@ -195,7 +202,7 @@ function App() {
 
   async function loadHistory(silent = false) {
     try {
-      const response = await fetch(`${API_BASE_URL}/api/history`);
+      const response = await apiFetch(`${API_BASE_URL}/api/history`);
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) {
         throw new Error(payload.detail || `History request failed (${response.status})`);
@@ -211,7 +218,7 @@ function App() {
 
   async function loadAdapterHealth(silent = false) {
     try {
-      const response = await fetch(`${API_BASE_URL}/api/adapters/health`);
+      const response = await apiFetch(`${API_BASE_URL}/api/adapters/health`);
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload.detail || `Adapter health request failed (${response.status})`);
       setAdapterHealth(payload);
@@ -222,7 +229,7 @@ function App() {
 
   async function loadApiStatus() {
     try {
-      const response = await fetch(`${API_BASE_URL}/api/health`);
+      const response = await apiFetch(`${API_BASE_URL}/api/health`);
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload.detail || "API health request failed");
       setApiStatus(payload);
@@ -233,7 +240,7 @@ function App() {
 
   async function loadWorkspace() {
     try {
-      const response = await fetch(`${API_BASE_URL}/api/workspace`);
+      const response = await apiFetch(`${API_BASE_URL}/api/workspace`);
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload.detail || "Workspace request failed");
       setWorkspace(payload);
@@ -247,7 +254,7 @@ function App() {
     const name = workspaceDraft.trim();
     if (!name) return;
     try {
-      const response = await fetch(`${API_BASE_URL}/api/workspace`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name }) });
+      const response = await apiFetch(`${API_BASE_URL}/api/workspace`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name }) });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload.detail || "Workspace update failed");
       setWorkspace((current) => ({ ...current, name: payload.name }));
@@ -259,7 +266,7 @@ function App() {
 
   async function loadScenarioConfig() {
     try {
-      const response = await fetch(`${API_BASE_URL}/api/scenario-config`);
+      const response = await apiFetch(`${API_BASE_URL}/api/scenario-config`);
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload.detail || "Scenario configuration request failed");
       setScenarioConfig(payload.scenarios || []);
@@ -272,7 +279,7 @@ function App() {
   async function saveScenarioConfig() {
     if (!editingScenario) return;
     try {
-      const response = await fetch(`${API_BASE_URL}/api/scenario-config/${editingScenario}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ description: scenarioDraft.description, tags: scenarioDraft.tags.split(",").map((tag) => tag.trim()).filter(Boolean), enabled: scenarioDraft.enabled }) });
+      const response = await apiFetch(`${API_BASE_URL}/api/scenario-config/${editingScenario}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ description: scenarioDraft.description, tags: scenarioDraft.tags.split(",").map((tag) => tag.trim()).filter(Boolean), enabled: scenarioDraft.enabled }) });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload.detail || "Scenario configuration update failed");
       setScenarioConfig((current) => current.map((scenario) => scenario.id === payload.id ? payload : scenario));
@@ -305,8 +312,8 @@ function App() {
     setError("");
     try {
       const [leftResponse, rightResponse] = await Promise.all([
-        fetch(`${API_BASE_URL}/api/runs/${compareRunIds.left}`),
-        fetch(`${API_BASE_URL}/api/runs/${compareRunIds.right}`),
+        apiFetch(`${API_BASE_URL}/api/runs/${compareRunIds.left}`),
+        apiFetch(`${API_BASE_URL}/api/runs/${compareRunIds.right}`),
       ]);
       const [left, right] = await Promise.all([
         leftResponse.json().catch(() => ({})),
@@ -355,7 +362,7 @@ function App() {
         fail_on_warning: qualityConfig.failOnWarning,
         category_thresholds: Object.fromEntries(Object.entries(categoryThresholds).filter(([, value]) => value !== "").map(([category, value]) => [category, Number(value) / 100])),
       };
-      const response = await fetch(`${API_BASE_URL}/api/quality-gate`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+      const response = await apiFetch(`${API_BASE_URL}/api/quality-gate`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.detail || `Quality gate request failed (${response.status})`);
       setQualityGate(result);
@@ -476,7 +483,7 @@ function App() {
     setIsLoadingReport(true);
     setError("");
     try {
-      const response = await fetch(`${API_BASE_URL}/api/runs/latest`);
+      const response = await apiFetch(`${API_BASE_URL}/api/runs/latest`);
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) {
         throw new Error(payload.detail || `Report request failed (${response.status})`);
@@ -492,7 +499,7 @@ function App() {
 
   async function loadRunById(runId) {
     try {
-      const response = await fetch(`${API_BASE_URL}/api/runs/${runId}`);
+      const response = await apiFetch(`${API_BASE_URL}/api/runs/${runId}`);
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload.detail || `Run request failed (${response.status})`);
       applyReport(payload, `Run ${runId.slice(0, 8)}`);
@@ -506,7 +513,7 @@ function App() {
   async function removeRunFromSession(runId) {
     if (!window.confirm("Remove this report from the active API session? Its archived file will remain.")) return;
     try {
-      const response = await fetch(`${API_BASE_URL}/api/runs/${runId}`, { method: "DELETE" });
+      const response = await apiFetch(`${API_BASE_URL}/api/runs/${runId}`, { method: "DELETE" });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload.detail || "Report removal failed");
       await loadHistory(true);
@@ -561,7 +568,7 @@ function App() {
       return;
     }
     try {
-      const response = await fetch(`${API_BASE_URL}/api/runs/${rawReport.run_id}/export?format=csv`);
+      const response = await apiFetch(`${API_BASE_URL}/api/runs/${rawReport.run_id}/export?format=csv`);
       if (!response.ok) throw new Error(`CSV export failed (${response.status})`);
       const blob = await response.blob();
       const url = URL.createObjectURL(blob);
@@ -578,7 +585,7 @@ function App() {
 
   async function validateCurrentReport() {
     try {
-      const response = await fetch(`${API_BASE_URL}/api/reports/validate`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(rawReport) });
+      const response = await apiFetch(`${API_BASE_URL}/api/reports/validate`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(rawReport) });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload.detail || `Validation failed (${response.status})`);
       setValidationResult(payload);
@@ -604,7 +611,7 @@ function App() {
     let job = initialJob;
     while (job.status === "queued" || job.status === "running") {
       await new Promise((resolve) => setTimeout(resolve, 250));
-      const response = await fetch(`${API_BASE_URL}/api/runs/jobs/${job.job_id}`);
+      const response = await apiFetch(`${API_BASE_URL}/api/runs/jobs/${job.job_id}`);
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload.detail || `Progress request failed (${response.status})`);
       job = payload;
@@ -614,7 +621,7 @@ function App() {
   }
 
   function streamRunJob(initialJob, onUpdate) {
-    if (typeof EventSource === "undefined") return pollRunJob(initialJob, onUpdate);
+    if (typeof EventSource === "undefined" || API_KEY) return pollRunJob(initialJob, onUpdate);
     return new Promise((resolve, reject) => {
       const source = new EventSource(`${API_BASE_URL}/api/runs/jobs/${initialJob.job_id}/events`);
       let fallbackStarted = false;
@@ -646,7 +653,7 @@ function App() {
     setRunProgress({ progress: 0, currentScenario: "Preparing benchmark" });
     setError("");
     try {
-      const response = await fetch(`${API_BASE_URL}/api/runs/jobs`, {
+      const response = await apiFetch(`${API_BASE_URL}/api/runs/jobs`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ category: runPreset === "all" ? null : runPreset, repeat: Number(runOptions.repeat), dry_run_migration: runOptions.dryRunMigration, fail_fast: runOptions.failFast }),
@@ -689,7 +696,7 @@ function App() {
   async function cancelBenchmark() {
     if (!activeJobId) return;
     try {
-      await fetch(`${API_BASE_URL}/api/runs/jobs/${activeJobId}/cancel`, { method: "POST" });
+      await apiFetch(`${API_BASE_URL}/api/runs/jobs/${activeJobId}/cancel`, { method: "POST" });
     } catch (cancelError) {
       setError(`Could not cancel benchmark: ${cancelError.message}`);
     }

@@ -112,6 +112,21 @@ def test_validation_errors_use_standard_envelope() -> None:
     assert response.json()["details"]
 
 
+def test_api_key_authentication_protects_api_routes_but_keeps_health_open(monkeypatch) -> None:
+    monkeypatch.setenv("AGENTSTATEBENCH_API_KEY", "interview-secret")
+    client = TestClient(create_app("examples/local-benchmark.json"))
+
+    health = client.get("/api/health")
+    blocked = client.get("/api/config")
+    allowed = client.get("/api/config", headers={"X-API-Key": "interview-secret"})
+
+    assert health.status_code == 200
+    assert health.json()["auth_enabled"] is True
+    assert blocked.status_code == 401
+    assert blocked.json()["error"] == "authentication_required"
+    assert allowed.status_code == 200
+
+
 def test_run_job_events_stream_server_sent_events() -> None:
     app = create_app("examples/local-benchmark.json")
     app.state.agentstatebench.add_job(RunJob("sse-job", status="completed", progress=100))

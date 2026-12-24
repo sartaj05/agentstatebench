@@ -7,6 +7,7 @@ import asyncio
 import json
 import os
 import re
+import secrets
 import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field, replace
@@ -98,6 +99,7 @@ class HealthResponse(BaseModel):
     max_workers: int
     job_storage_enabled: bool
     report_storage_enabled: bool
+    auth_enabled: bool
     report_count: int
     history_enabled: bool
 
@@ -546,6 +548,7 @@ def create_app(
         "AGENTSTATEBENCH_JOB_DB", str(_DEFAULT_JOB_DB_PATH)
     )
     configured_report_db = report_store_path or os.getenv("AGENTSTATEBENCH_REPORT_DB")
+    configured_api_key = os.getenv("AGENTSTATEBENCH_API_KEY")
     configured_job_retention = job_retention
     if configured_job_retention is None:
         try:
@@ -590,6 +593,28 @@ def create_app(
         response = await call_next(request)
         response.headers["X-Request-ID"] = request_id
         return response
+
+    @app.middleware("http")
+    async def api_key_middleware(request: Request, call_next):
+        protected_path = request.url.path.startswith("/api/") and request.url.path != "/api/health"
+        if configured_api_key and protected_path and request.method != "OPTIONS":
+            presented_key = request.headers.get("X-API-Key", "")
+            if not presented_key or not secrets.compare_digest(
+                presented_key, configured_api_key
+            ):
+                request_id = getattr(request.state, "request_id", uuid4().hex)
+                return JSONResponse(
+                    status_code=401,
+                    content={
+                        "error": "authentication_required",
+                        "message": "A valid X-API-Key header is required.",
+                        "detail": "A valid X-API-Key header is required.",
+                        "details": None,
+                        "request_id": request_id,
+                    },
+                    headers={"X-Request-ID": request_id},
+                )
+        return await call_next(request)
 
     @app.exception_handler(HTTPException)
     async def http_exception_handler(request: Request, exc: HTTPException) -> JSONResponse:
@@ -654,6 +679,7 @@ def create_app(
             "max_workers": state.max_workers,
             "job_storage_enabled": state.job_store is not None,
             "report_storage_enabled": state.report_store is not None,
+            "auth_enabled": bool(configured_api_key),
             "report_count": report_count,
             "history_enabled": state.history_dir is not None,
         }
