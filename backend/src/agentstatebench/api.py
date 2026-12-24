@@ -96,6 +96,10 @@ class RunJob:
         }
 
 
+class RunCancelled(Exception):
+    """Raised inside a worker when the user cancels a benchmark job."""
+
+
 @dataclass
 class ApiState:
     """In-memory state for one local API process."""
@@ -151,6 +155,13 @@ class ApiState:
     def get_job(self, job_id: str) -> RunJob | None:
         with self.lock:
             return self.jobs.get(job_id)
+
+    def cancel_job(self, job_id: str) -> RunJob | None:
+        with self.lock:
+            job = self.jobs.get(job_id)
+            if job is not None and job.status in {"queued", "running"}:
+                job.status = "cancelled"
+            return job
 
     def archived_reports(self) -> list[dict[str, Any]]:
         if self.history_dir is None or not self.history_dir.exists():
@@ -470,12 +481,16 @@ def create_app(
         state.add_job(job)
 
         def worker() -> None:
+            if state.get_job(job.job_id).status == "cancelled":
+                return
             state.update_job(job.job_id, status="running")
             completed = 0
             total = max(len(selected) * request.repeat, 1)
 
             def on_scenario(scenario, _comparison) -> None:
                 nonlocal completed
+                if state.get_job(job.job_id).status == "cancelled":
+                    raise RunCancelled()
                 completed += 1
                 state.update_job(
                     job.job_id,
@@ -499,6 +514,8 @@ def create_app(
                     current_scenario=None,
                     report=report_data,
                 )
+            except RunCancelled:
+                state.update_job(job.job_id, status="cancelled", current_scenario=None)
             except Exception as exc:  # pragma: no cover - exercised through failure responses
                 state.update_job(
                     job.job_id,
@@ -508,6 +525,13 @@ def create_app(
                 )
 
         Thread(target=worker, name=f"agentstatebench-{job.job_id[:8]}", daemon=True).start()
+        return job.to_dict()
+
+    @app.post("/api/runs/jobs/{job_id}/cancel")
+    def cancel_run_job(job_id: str) -> dict[str, Any]:
+        job = state.cancel_job(job_id)
+        if job is None:
+            raise HTTPException(status_code=404, detail=f"Unknown run job: {job_id}")
         return job.to_dict()
 
     @app.get("/api/runs")

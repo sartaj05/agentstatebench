@@ -75,6 +75,7 @@ function App() {
   const [error, setError] = useState("");
   const [isRunning, setIsRunning] = useState(false);
   const [runProgress, setRunProgress] = useState({ progress: 0, currentScenario: "" });
+  const [activeJobId, setActiveJobId] = useState("");
   const [isLoadingReport, setIsLoadingReport] = useState(false);
   const [history, setHistory] = useState({ entries: [], trends: { runs: 0 } });
   const [scenarioQuery, setScenarioQuery] = useState("");
@@ -447,6 +448,7 @@ function App() {
         throw new Error(payload.detail || `Benchmark request failed (${response.status})`);
       }
       let job = payload;
+      setActiveJobId(job.job_id || "");
       while (job.status === "queued" || job.status === "running") {
         await new Promise((resolve) => setTimeout(resolve, 150));
         const pollResponse = await fetch(`${API_BASE_URL}/api/runs/jobs/${job.job_id}`);
@@ -463,6 +465,9 @@ function App() {
       if (job.status === "failed") {
         throw new Error(job.error || "The benchmark job failed.");
       }
+      if (job.status === "cancelled") {
+        throw new Error("Benchmark cancelled.");
+      }
       if (!job.report?.summary || !Array.isArray(job.report.comparisons)) {
         throw new Error("The API returned an invalid AgentStateBench report.");
       }
@@ -475,6 +480,16 @@ function App() {
       setError(`Could not run benchmark: ${runError.message}`);
     } finally {
       setIsRunning(false);
+      setActiveJobId("");
+    }
+  }
+
+  async function cancelBenchmark() {
+    if (!activeJobId) return;
+    try {
+      await fetch(`${API_BASE_URL}/api/runs/jobs/${activeJobId}/cancel`, { method: "POST" });
+    } catch (cancelError) {
+      setError(`Could not cancel benchmark: ${cancelError.message}`);
     }
   }
 
@@ -533,7 +548,7 @@ function App() {
         {isRunning && <div className="run-progress" role="status" aria-live="polite">
           <div className="run-progress-heading"><span>Benchmark in progress</span><strong>{runProgress.progress}%</strong></div>
           <div className="run-progress-track"><span style={{ width: `${runProgress.progress}%` }} /></div>
-          <p>Current scenario: <strong>{runProgress.currentScenario}</strong></p>
+          <p>Current scenario: <strong>{runProgress.currentScenario}</strong> <button className="row-action cancel-action" onClick={cancelBenchmark}>Cancel</button></p>
         </div>}
         <div className="loaded-file">Viewing <strong>{fileName}</strong>{validationResult && <span className={`validation-badge ${validationResult.valid ? "valid" : "invalid"}`}>{validationResult.valid ? "Schema valid" : `${validationResult.errors.length} schema errors`}</span>}</div>
 

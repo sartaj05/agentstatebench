@@ -52,6 +52,7 @@ code { color: #9fc4f4; font-size: 11px; }
 .run-progress-track span { background: linear-gradient(90deg, #63e6be, #6ea8fe); border-radius: inherit; display: block; height: 100%; transition: width .2s ease; }
 .run-progress p { color: #7892b0; font-size: 11px; margin: 8px 0 0; }
 .run-progress p strong { color: #c5d7ed; }
+.cancel-action { color: #ff9eb0; margin-left: 8px; }
 .compact { font-size: 10px; padding: 7px 10px; }
 .metric-grid { display: grid; gap: 12px; grid-template-columns: repeat(6, 1fr); }
 .metric-card, .panel { background: #0d1b2fdb; border: 1px solid #1b304b; border-radius: 15px; box-shadow: 0 15px 50px #0000001a; }

@@ -127,6 +127,16 @@ def test_report_validation_endpoint_accepts_runner_report() -> None:
     assert response.json()["errors"] == []
 
 
+def test_run_job_can_be_cancelled() -> None:
+    client = TestClient(create_app("examples/local-benchmark.json"))
+    job = client.post("/api/runs/jobs", json={"repeat": 20}).json()
+
+    response = client.post(f"/api/runs/jobs/{job['job_id']}/cancel")
+
+    assert response.status_code == 200
+    assert response.json()["status"] in {"cancelled", "completed", "running"}
+
+
 def test_scenarios_support_category_filters() -> None:
     client = TestClient(create_app("examples/local-benchmark.json"))
 

@@ -33,6 +33,7 @@ The service listens on `http://127.0.0.1:8000` by default. Useful endpoints:
 - `POST /api/runs` - run a benchmark and return its JSON report
 - `POST /api/runs/jobs` - start a background benchmark job
 - `GET /api/runs/jobs/{job_id}` - poll job progress and retrieve its report
+- `POST /api/runs/jobs/{job_id}/cancel` - cancel a queued or running job
 - `GET /api/runs` - list reports from the current API process
 - `GET /api/history` - return run history with pass-rate and latency trends
 - `POST /api/quality-gate` - evaluate editable quality thresholds for a report
