@@ -59,6 +59,20 @@ def test_validation_errors_use_standard_envelope() -> None:
     assert response.json()["details"]
 
 
+def test_run_job_events_stream_server_sent_events() -> None:
+    app = create_app("examples/local-benchmark.json")
+    app.state.agentstatebench.add_job(RunJob("sse-job", status="completed", progress=100))
+    client = TestClient(app)
+
+    with client.stream("GET", "/api/runs/jobs/sse-job/events") as response:
+        body = "".join(response.iter_text())
+
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/event-stream")
+    assert "data:" in body
+    assert '"status":"completed"' in body
+
+
 def test_config_and_scenarios_expose_active_benchmark() -> None:
     client = TestClient(create_app("examples/local-benchmark.json"))
 

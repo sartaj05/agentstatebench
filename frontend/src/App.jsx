@@ -600,6 +600,47 @@ function App() {
     }
   }
 
+  async function pollRunJob(initialJob, onUpdate) {
+    let job = initialJob;
+    while (job.status === "queued" || job.status === "running") {
+      await new Promise((resolve) => setTimeout(resolve, 250));
+      const response = await fetch(`${API_BASE_URL}/api/runs/jobs/${job.job_id}`);
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.detail || `Progress request failed (${response.status})`);
+      job = payload;
+      onUpdate(job);
+    }
+    return job;
+  }
+
+  function streamRunJob(initialJob, onUpdate) {
+    if (typeof EventSource === "undefined") return pollRunJob(initialJob, onUpdate);
+    return new Promise((resolve, reject) => {
+      const source = new EventSource(`${API_BASE_URL}/api/runs/jobs/${initialJob.job_id}/events`);
+      let fallbackStarted = false;
+      const fallbackToPolling = () => {
+        if (fallbackStarted) return;
+        fallbackStarted = true;
+        source.close();
+        pollRunJob(initialJob, onUpdate).then(resolve).catch(reject);
+      };
+      source.onmessage = (event) => {
+        try {
+          const job = JSON.parse(event.data);
+          onUpdate(job);
+          if (["completed", "failed", "cancelled"].includes(job.status)) {
+            source.close();
+            resolve(job);
+          }
+        } catch (streamError) {
+          source.close();
+          reject(streamError);
+        }
+      };
+      source.onerror = fallbackToPolling;
+    });
+  }
+
   async function runBenchmark() {
     setIsRunning(true);
     setRunProgress({ progress: 0, currentScenario: "Preparing benchmark" });
@@ -616,19 +657,12 @@ function App() {
       }
       let job = payload;
       setActiveJobId(job.job_id || "");
-      while (job.status === "queued" || job.status === "running") {
-        await new Promise((resolve) => setTimeout(resolve, 150));
-        const pollResponse = await fetch(`${API_BASE_URL}/api/runs/jobs/${job.job_id}`);
-        const pollPayload = await pollResponse.json().catch(() => ({}));
-        if (!pollResponse.ok) {
-          throw new Error(pollPayload.detail || `Progress request failed (${pollResponse.status})`);
-        }
-        job = pollPayload;
+      job = await streamRunJob(job, (nextJob) => {
         setRunProgress({
-          progress: job.progress ?? 0,
-          currentScenario: job.current_scenario || "Finalizing report",
+          progress: nextJob.progress ?? 0,
+          currentScenario: nextJob.current_scenario || "Finalizing report",
         });
-      }
+      });
       if (job.status === "failed") {
         throw new Error(job.error || "The benchmark job failed.");
       }

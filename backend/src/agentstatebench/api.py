@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import asyncio
 import json
 import os
 import re
@@ -17,7 +18,7 @@ from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
 from . import __version__
@@ -768,6 +769,31 @@ def create_app(
         if job is None:
             raise HTTPException(status_code=404, detail=f"Unknown run job: {job_id}")
         return job.to_dict()
+
+    @app.get("/api/runs/jobs/{job_id}/events")
+    async def stream_run_job(job_id: str) -> StreamingResponse:
+        if state.get_job(job_id) is None:
+            raise HTTPException(status_code=404, detail=f"Unknown run job: {job_id}")
+
+        async def event_stream():
+            last_payload = ""
+            while True:
+                job = state.get_job(job_id)
+                if job is None:
+                    return
+                payload = json.dumps(job.to_dict(), separators=(",", ":"))
+                if payload != last_payload:
+                    yield f"data: {payload}\n\n"
+                    last_payload = payload
+                if job.status in {"completed", "failed", "cancelled"}:
+                    return
+                await asyncio.sleep(0.15)
+
+        return StreamingResponse(
+            event_stream(),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        )
 
     @app.get("/api/runs/jobs", response_model=RunJobListResponse)
     def list_run_jobs(
