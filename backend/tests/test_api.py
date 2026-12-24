@@ -21,6 +21,7 @@ def test_health_reports_service_metadata() -> None:
     assert response.json()["job_retention"] == 100
     assert response.json()["max_workers"] == 2
     assert response.json()["job_storage_enabled"] is True
+    assert response.json()["report_storage_enabled"] is False
 
 
 def test_api_uses_configured_worker_pool_limit() -> None:
@@ -55,6 +56,22 @@ def test_job_state_survives_api_restart_with_sqlite(tmp_path) -> None:
     assert persisted["total"] == 1
     assert persisted["jobs"][0]["job_id"] == job["job_id"]
     assert persisted["jobs"][0]["status"] == "completed"
+
+
+def test_report_state_survives_api_restart_with_sqlite(tmp_path) -> None:
+    database = tmp_path / "reports.sqlite3"
+    client = TestClient(
+        create_app("examples/local-benchmark.json", report_store_path=database)
+    )
+    report = client.post("/api/runs", json={"scenario_ids": ["memory-recall"]}).json()
+
+    restarted = TestClient(
+        create_app("examples/local-benchmark.json", report_store_path=database)
+    )
+
+    assert restarted.get("/api/health").json()["report_storage_enabled"] is True
+    assert restarted.get("/api/runs/latest").json()["run_id"] == report["run_id"]
+    assert restarted.get("/api/runs").json()["runs"][0]["run_id"] == report["run_id"]
 
 
 def test_openapi_exposes_typed_core_response_models() -> None:

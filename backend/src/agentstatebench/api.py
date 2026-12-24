@@ -28,6 +28,7 @@ from .adapters.validation import require_valid_adapter
 from .config import load_config, select_scenarios
 from .job_store import SQLiteJobStore
 from .quality import evaluate_saved_quality_gate
+from .report_store import SQLiteReportStore
 from .reporting.csv import render_csv
 from .reporting.history import summarize_trends
 from .reporting.validation import validate_report
@@ -95,6 +96,7 @@ class HealthResponse(BaseModel):
     job_retention: int
     max_workers: int
     job_storage_enabled: bool
+    report_storage_enabled: bool
     report_count: int
     history_enabled: bool
 
@@ -242,6 +244,7 @@ class ApiState:
     job_retention: int = _DEFAULT_JOB_RETENTION
     max_workers: int = _DEFAULT_MAX_WORKERS
     job_store: SQLiteJobStore | None = None
+    report_store: SQLiteReportStore | None = None
     started_monotonic: float = field(default_factory=time.monotonic)
     lock: Lock = field(default_factory=Lock)
     executor: ThreadPoolExecutor = field(init=False, repr=False)
@@ -252,6 +255,11 @@ class ApiState:
             max_workers=self.max_workers,
             thread_name_prefix="agentstatebench-worker",
         )
+        if self.report_store is not None:
+            for report in self.report_store.list_reports():
+                run_id = str(report["run_id"])
+                self.reports[run_id] = report
+                self.report_order.append(run_id)
         if self.job_store is not None:
             for data in self.job_store.list_jobs():
                 status = data["status"]
@@ -277,6 +285,8 @@ class ApiState:
             self.reports[run_id] = report
             self.report_order = [item for item in self.report_order if item != run_id]
             self.report_order.append(run_id)
+            if self.report_store is not None:
+                self.report_store.save(report)
             if self.history_dir is not None:
                 self.history_dir.mkdir(parents=True, exist_ok=True)
                 timestamp = re.sub(r"[^0-9A-Za-z]+", "", str(report.get("finished_at", "run")))
@@ -301,6 +311,8 @@ class ApiState:
             self.report_order = [item for item in self.report_order if item != run_id]
 
         removed_from_history = False
+        if purge_archive and self.report_store is not None:
+            removed_from_history = self.report_store.delete(run_id)
         if purge_archive and self.history_dir is not None and self.history_dir.exists():
             for path in self.history_dir.glob("*.json"):
                 try:
@@ -510,6 +522,7 @@ def create_app(
     job_retention: int | None = None,
     max_workers: int | None = None,
     job_store_path: str | Path | None = None,
+    report_store_path: str | Path | None = None,
 ) -> FastAPI:
     """Create an API application using the supplied default benchmark config."""
 
@@ -519,6 +532,7 @@ def create_app(
     configured_job_db = job_store_path or os.getenv(
         "AGENTSTATEBENCH_JOB_DB", str(_DEFAULT_JOB_DB_PATH)
     )
+    configured_report_db = report_store_path or os.getenv("AGENTSTATEBENCH_REPORT_DB")
     configured_job_retention = job_retention
     if configured_job_retention is None:
         try:
@@ -544,6 +558,9 @@ def create_app(
         job_retention=configured_job_retention,
         max_workers=configured_max_workers,
         job_store=SQLiteJobStore(configured_job_db),
+        report_store=(
+            SQLiteReportStore(configured_report_db) if configured_report_db else None
+        ),
     )
     state.load_settings()
     app = FastAPI(
@@ -623,6 +640,7 @@ def create_app(
             "job_retention": state.job_retention,
             "max_workers": state.max_workers,
             "job_storage_enabled": state.job_store is not None,
+            "report_storage_enabled": state.report_store is not None,
             "report_count": report_count,
             "history_enabled": state.history_dir is not None,
         }
