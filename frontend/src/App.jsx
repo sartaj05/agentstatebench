@@ -134,6 +134,8 @@ function App() {
   const [projects, setProjects] = useState([]);
   const [profiles, setProfiles] = useState([]);
   const [selectedProfileId, setSelectedProfileId] = useState("");
+  const [configDraft, setConfigDraft] = useState("");
+  const [configValidation, setConfigValidation] = useState(null);
   const [theme, setTheme] = useState(() => localStorage.getItem("agentstatebench-theme") || "dark");
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [activeSection, setActiveSection] = useState(() => window.location.hash.slice(1) || "overview");
@@ -272,6 +274,30 @@ function App() {
       setProfiles(payload.profiles || []);
     } catch {
       setProfiles([]);
+    }
+  }
+
+  async function loadConfigDraft() {
+    try {
+      const response = await apiFetch(`${API_BASE_URL}/api/config/raw`);
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.detail || "Config request failed");
+      setConfigDraft(JSON.stringify(payload.config, null, 2));
+    } catch {
+      setConfigDraft("");
+    }
+  }
+
+  async function validateConfigDraft() {
+    try {
+      const config = JSON.parse(configDraft);
+      const response = await apiFetch(`${API_BASE_URL}/api/config/validate`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ config }) });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.detail || "Config validation request failed");
+      setConfigValidation(payload);
+      showNotice(payload.valid ? "Configuration is valid" : "Configuration has errors");
+    } catch (configError) {
+      setConfigValidation({ valid: false, errors: [configError.message] });
     }
   }
 
@@ -444,6 +470,7 @@ function App() {
       loadWorkspace(),
       loadProjects(),
       loadProfiles(),
+      loadConfigDraft(),
       loadScenarioConfig(),
     ]).finally(() => setIsBootstrapping(false));
   }, []);
@@ -780,7 +807,7 @@ function App() {
         <div className="workspace-control"><span className="eyebrow">Project</span><select value={workspace.project_id || "default"} onChange={selectProject} aria-label="Project"><option value="default">Default project</option>{projects.filter((project) => project.id !== "default").map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}</select><span className="eyebrow">Workspace</span><div><input value={workspaceDraft} onChange={(event) => setWorkspaceDraft(event.target.value)} aria-label="Workspace name" /><button className="button secondary compact" onClick={saveWorkspace}>Save</button></div><small>{workspace.project || "Local benchmark project"}</small></div>
         <button className="mobile-nav-toggle" onClick={() => setMobileNavOpen((current) => !current)} aria-expanded={mobileNavOpen}>Menu {mobileNavOpen ? "×" : "☰"}</button>
         <nav>
-          {[["Overview", "overview"], ["Scenarios", "scenarios"], ["Security", "security-overview"], ["Performance", "performance-overview"], ["Compare", "compare"], ["Quality gates", "quality-gates"], ["Scenario config", "scenario-config"], ["Adapters", "adapter-health"], ["History", "history"]].map(([label, target]) => <a className={`nav-link ${activeSection === target ? "active" : ""}`} href={`#${target}`} onClick={() => { setActiveSection(target); setMobileNavOpen(false); }} key={target}>{label}</a>)}
+          {[["Overview", "overview"], ["Scenarios", "scenarios"], ["Security", "security-overview"], ["Performance", "performance-overview"], ["Compare", "compare"], ["Quality gates", "quality-gates"], ["Scenario config", "scenario-config"], ["Config editor", "config-editor"], ["Adapters", "adapter-health"], ["History", "history"]].map(([label, target]) => <a className={`nav-link ${activeSection === target ? "active" : ""}`} href={`#${target}`} onClick={() => { setActiveSection(target); setMobileNavOpen(false); }} key={target}>{label}</a>)}
         </nav>
         <div className="sidebar-note">
           <span className={`pulse-dot ${apiStatus?.status === "offline" ? "offline-dot" : ""}`} />
@@ -905,6 +932,12 @@ function App() {
           <div className="scenario-config-controls"><label>Scenario<select value={editingScenario} onChange={(event) => { const value = event.target.value; const selectedConfig = scenarioConfig.find((scenario) => scenario.id === value); setEditingScenario(value); setScenarioDraft({ description: selectedConfig?.description || "", tags: (selectedConfig?.tags || []).join(", "), enabled: selectedConfig?.enabled !== false }); }}><option value="">Select scenario</option>{scenarioConfig.map((scenario) => <option key={scenario.id} value={scenario.id}>{scenario.id}{scenario.enabled === false ? " (disabled)" : ""}</option>)}</select></label><label>Description<input value={scenarioDraft.description} onChange={(event) => setScenarioDraft((current) => ({ ...current, description: event.target.value }))} placeholder="What this scenario verifies" /></label><label>Tags<input value={scenarioDraft.tags} onChange={(event) => setScenarioDraft((current) => ({ ...current, tags: event.target.value }))} placeholder="smoke, memory" /></label><label className="checkbox-label"><input type="checkbox" checked={scenarioDraft.enabled} onChange={(event) => setScenarioDraft((current) => ({ ...current, enabled: event.target.checked }))} /> Enabled for future runs</label></div>
           <div className="scenario-tag-tools"><div className="scenario-tag-list">{scenarioDraft.tags.split(",").map((tag) => tag.trim()).filter(Boolean).map((tag) => <button className="tag-chip" type="button" key={tag} onClick={() => removeScenarioTag(tag)} title={`Remove ${tag}`}>{tag} ×</button>)}</div><div className="tag-suggestions"><span>Quick tags</span>{scenarioTagOptions.map((tag) => <button className="tag-suggestion" type="button" key={tag} onClick={() => addScenarioTag(tag)} disabled={scenarioDraft.tags.split(",").map((item) => item.trim()).includes(tag)}>+ {tag}</button>)}</div></div>
           <p className="subtle">Changes apply to this API session and are used by future runs.</p>
+        </section>
+
+        <section id="config-editor" className="panel config-editor-panel">
+          <div className="panel-heading"><div><p className="eyebrow">Configuration authoring</p><h3>JSON config editor</h3></div><button className="button primary compact" onClick={validateConfigDraft}>Validate</button></div>
+          <textarea className="config-editor-textarea" value={configDraft} onChange={(event) => { setConfigDraft(event.target.value); setConfigValidation(null); }} aria-label="Benchmark configuration JSON" spellCheck="false" />
+          {configValidation && <div className={`config-validation ${configValidation.valid ? "valid" : "invalid"}`}><strong>{configValidation.valid ? "Configuration is valid" : "Configuration needs attention"}</strong>{configValidation.valid ? <span>{configValidation.summary?.scenario_count || 0} scenarios · schema {configValidation.summary?.schema_version}</span> : <ul>{configValidation.errors.map((item) => <li key={item}>{item}</li>)}</ul>}</div>}
         </section>
 
         <section id="adapter-health" className="panel adapter-panel">

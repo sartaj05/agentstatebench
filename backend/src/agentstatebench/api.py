@@ -26,7 +26,7 @@ from pydantic import BaseModel, Field
 from . import __version__
 from .adapters.factory import available_adapters, build_adapter
 from .adapters.validation import require_valid_adapter
-from .config import load_config, select_scenarios
+from .config import BenchmarkConfig, load_config, select_scenarios
 from .job_store import SQLiteJobStore
 from .quality import evaluate_saved_quality_gate
 from .report_store import SQLiteReportStore
@@ -158,6 +158,21 @@ class ConfigResponse(BaseModel):
     source_type: str
     target_type: str
     scenario_count: int
+
+
+class ConfigRawResponse(BaseModel):
+    path: str
+    config: dict[str, Any]
+
+
+class ConfigValidationRequest(BaseModel):
+    config: dict[str, Any]
+
+
+class ConfigValidationResponse(BaseModel):
+    valid: bool
+    errors: list[str]
+    summary: dict[str, Any] | None = None
 
 
 class AdapterHealthResponse(BaseModel):
@@ -918,6 +933,36 @@ def create_app(
             "source_type": benchmark_config.source.get("type", "mock"),
             "target_type": benchmark_config.target.get("type", "mock"),
             "scenario_count": len(benchmark_config.scenarios),
+        }
+
+    @app.get("/api/config/raw", response_model=ConfigRawResponse)
+    def raw_config() -> ConfigRawResponse:
+        path = _config_path(None, state)
+        try:
+            config_data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        if not isinstance(config_data, dict):
+            raise HTTPException(
+                status_code=400,
+                detail="Benchmark config must contain a JSON object",
+            )
+        return {"path": str(path), "config": config_data}
+
+    @app.post("/api/config/validate", response_model=ConfigValidationResponse)
+    def validate_config(request: ConfigValidationRequest) -> ConfigValidationResponse:
+        try:
+            config = BenchmarkConfig.from_dict(request.config)
+        except (TypeError, ValueError) as exc:
+            return {"valid": False, "errors": [str(exc)]}
+        return {
+            "valid": True,
+            "errors": [],
+            "summary": {
+                "project": config.project,
+                "schema_version": config.schema_version,
+                "scenario_count": len(config.scenarios),
+            },
         }
 
     @app.get("/api/adapters/health", response_model=AdapterHealthResponse)

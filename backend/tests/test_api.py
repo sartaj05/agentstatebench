@@ -230,6 +230,20 @@ def test_saved_profile_crud_and_run() -> None:
     assert deleted.json()["deleted"] is True
 
 
+def test_config_editor_can_validate_raw_json() -> None:
+    client = TestClient(create_app("examples/local-benchmark.json"))
+
+    raw = client.get("/api/config/raw")
+    valid = client.post("/api/config/validate", json={"config": raw.json()["config"]})
+    invalid = client.post("/api/config/validate", json={"config": {"project": "broken"}})
+
+    assert raw.status_code == 200
+    assert valid.json()["valid"] is True
+    assert valid.json()["summary"]["scenario_count"] == 4
+    assert invalid.json()["valid"] is False
+    assert invalid.json()["errors"]
+
+
 def test_history_can_archive_reports_and_reload_them(tmp_path) -> None:
     history_dir = tmp_path / "history"
     client = TestClient(create_app("examples/local-benchmark.json", history_dir=history_dir))
