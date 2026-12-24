@@ -284,6 +284,19 @@ backend, so **Run benchmark** executes a real API job and displays live progress
 offline review, run `agentstatebench demo` from `backend/`, then use **Load report JSON**
 to select `backend/reports/demo.json`.
 
+### Optional API-key authentication
+
+Set the same secret in both environments when the API should require authentication:
+
+```powershell
+$env:AGENTSTATEBENCH_API_KEY = "YOUR_LOCAL_API_KEY"
+$env:VITE_API_KEY = "YOUR_LOCAL_API_KEY"
+```
+
+The frontend sends `X-API-Key` on API requests and uses polling instead of native
+`EventSource` when authentication is enabled, because native `EventSource` cannot attach
+custom headers.
+
 CI runs the local example benchmark and uploads JSON, JUnit, and history reports as build artifacts.
 Publishing a GitHub Release starts `.github/workflows/release.yml`, which reruns lint and
 tests, builds the source distribution and wheel, checks the package metadata, and publishes
