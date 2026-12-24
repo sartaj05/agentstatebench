@@ -2,6 +2,8 @@
 
 :root { font-family: "DM Sans", sans-serif; color: #e9f1ff; background: #09111f; font-synthesis: none; }
 * { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+section[id], article[id] { scroll-margin-top: 18px; }
 body { margin: 0; min-width: 320px; background: #09111f; }
 button { font: inherit; }
 .skip-link { background: #63e6be; border-radius: 0 0 8px 0; color: #081522; left: 0; padding: 9px 12px; position: fixed; top: -50px; z-index: 30; }.skip-link:focus { top: 0; }

@@ -126,6 +126,7 @@ function App() {
   const [workspaceDraft, setWorkspaceDraft] = useState("");
   const [theme, setTheme] = useState(() => localStorage.getItem("agentstatebench-theme") || "dark");
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [activeSection, setActiveSection] = useState(() => window.location.hash.slice(1) || "overview");
   const [runPreset, setRunPreset] = useState("all");
   const [runOptionsOpen, setRunOptionsOpen] = useState(false);
   const [runOptions, setRunOptions] = useState({ repeat: "1", dryRunMigration: false, failFast: false });
@@ -380,6 +381,14 @@ function App() {
 
   useEffect(() => () => {
     if (noticeTimer.current) window.clearTimeout(noticeTimer.current);
+  }, []);
+
+  useEffect(() => {
+    function syncHash() {
+      setActiveSection(window.location.hash.slice(1) || "overview");
+    }
+    window.addEventListener("hashchange", syncHash);
+    return () => window.removeEventListener("hashchange", syncHash);
   }, []);
 
   useEffect(() => {
@@ -664,7 +673,7 @@ function App() {
         <div className="workspace-control"><span className="eyebrow">Workspace</span><div><input value={workspaceDraft} onChange={(event) => setWorkspaceDraft(event.target.value)} aria-label="Workspace name" /><button className="button secondary compact" onClick={saveWorkspace}>Save</button></div><small>{workspace.project || "Local benchmark project"}</small></div>
         <button className="mobile-nav-toggle" onClick={() => setMobileNavOpen((current) => !current)} aria-expanded={mobileNavOpen}>Menu {mobileNavOpen ? "×" : "☰"}</button>
         <nav>
-          {[["Overview", "overview"], ["Scenarios", "scenarios"], ["Security", "security-overview"], ["Performance", "performance-overview"], ["Compare", "compare"], ["Quality gates", "quality-gates"], ["Scenario config", "scenario-config"], ["Adapters", "adapter-health"], ["History", "history"]].map(([label, target], index) => <a className={`nav-link ${index === 0 ? "active" : ""}`} href={`#${target}`} onClick={() => setMobileNavOpen(false)} key={target}>{label}</a>)}
+          {[["Overview", "overview"], ["Scenarios", "scenarios"], ["Security", "security-overview"], ["Performance", "performance-overview"], ["Compare", "compare"], ["Quality gates", "quality-gates"], ["Scenario config", "scenario-config"], ["Adapters", "adapter-health"], ["History", "history"]].map(([label, target]) => <a className={`nav-link ${activeSection === target ? "active" : ""}`} href={`#${target}`} onClick={() => { setActiveSection(target); setMobileNavOpen(false); }} key={target}>{label}</a>)}
         </nav>
         <div className="sidebar-note">
           <span className={`pulse-dot ${apiStatus?.status === "offline" ? "offline-dot" : ""}`} />
