@@ -132,6 +132,8 @@ function App() {
   const [workspace, setWorkspace] = useState({ name: "AgentStateBench local" });
   const [workspaceDraft, setWorkspaceDraft] = useState("");
   const [projects, setProjects] = useState([]);
+  const [projectDraft, setProjectDraft] = useState({ name: "", description: "", config_path: "" });
+  const [editingProjectId, setEditingProjectId] = useState("");
   const [profiles, setProfiles] = useState([]);
   const [selectedProfileId, setSelectedProfileId] = useState("");
   const [suites, setSuites] = useState([]);
@@ -267,6 +269,49 @@ function App() {
       setProjects(payload.projects || []);
     } catch {
       setProjects([]);
+    }
+  }
+
+  function startProjectCreate() {
+    setEditingProjectId("");
+    setProjectDraft({ name: "", description: "", config_path: "" });
+  }
+
+  function startProjectEdit(project) {
+    setEditingProjectId(project.id);
+    setProjectDraft({ name: project.name || "", description: project.description || "", config_path: project.config_path || "" });
+  }
+
+  async function saveProject(event) {
+    event.preventDefault();
+    if (!projectDraft.name.trim()) return;
+    const editing = Boolean(editingProjectId);
+    try {
+      const response = await apiFetch(`${API_BASE_URL}/api/projects${editing ? `/${editingProjectId}` : ""}`, { method: editing ? "PUT" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: projectDraft.name.trim(), description: projectDraft.description.trim(), config_path: projectDraft.config_path.trim() || null }) });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.detail || payload.message || "Project save failed");
+      setProjects((current) => editing ? current.map((project) => project.id === payload.id ? payload : project) : [...current, payload]);
+      setEditingProjectId("");
+      setProjectDraft({ name: "", description: "", config_path: "" });
+      await loadWorkspace();
+      showNotice(editing ? "Project updated" : "Project created and selected");
+    } catch (projectError) {
+      setError(`Could not save project: ${projectError.message}`);
+    }
+  }
+
+  async function deleteProject(projectId) {
+    if (projectId === "default" || !window.confirm("Delete this project?")) return;
+    try {
+      const response = await apiFetch(`${API_BASE_URL}/api/projects/${projectId}`, { method: "DELETE" });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.detail || payload.message || "Project delete failed");
+      setProjects((current) => current.filter((project) => project.id !== projectId));
+      if (editingProjectId === projectId) startProjectCreate();
+      await loadWorkspace();
+      showNotice("Project deleted");
+    } catch (projectError) {
+      setError(`Could not delete project: ${projectError.message}`);
     }
   }
 
@@ -935,6 +980,7 @@ function App() {
         <div className="workspace-control"><span className="eyebrow">Project</span><select value={workspace.project_id || "default"} onChange={selectProject} aria-label="Project"><option value="default">Default project</option>{projects.filter((project) => project.id !== "default").map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}</select><span className="eyebrow">Workspace</span><div><input value={workspaceDraft} onChange={(event) => setWorkspaceDraft(event.target.value)} aria-label="Workspace name" /><button className="button secondary compact" onClick={saveWorkspace}>Save</button></div><small>{workspace.project || "Local benchmark project"}</small></div>
         <button className="mobile-nav-toggle" onClick={() => setMobileNavOpen((current) => !current)} aria-expanded={mobileNavOpen}>Menu {mobileNavOpen ? "×" : "☰"}</button>
         <nav>
+          <a className={`nav-link ${activeSection === "projects" ? "active" : ""}`} href="#projects" onClick={() => { setActiveSection("projects"); setMobileNavOpen(false); }}>Projects</a>
           {[["Overview", "overview"], ["Scenarios", "scenarios"], ["Security", "security-overview"], ["Performance", "performance-overview"], ["Compare", "compare"], ["Quality gates", "quality-gates"], ["Scenario config", "scenario-config"], ["Suites", "suites"], ["Schedules", "schedules"], ["Config editor", "config-editor"], ["Adapters", "adapter-health"], ["History", "history"]].map(([label, target]) => <a className={`nav-link ${activeSection === target ? "active" : ""}`} href={`#${target}`} onClick={() => { setActiveSection(target); setMobileNavOpen(false); }} key={target}>{label}</a>)}
         </nav>
         <div className="sidebar-note">
@@ -994,6 +1040,20 @@ function App() {
               <strong className={card.tone || ""}>{card.value}</strong>
             </article>
           ))}
+        </section>
+
+        <section id="projects" className="panel projects-panel">
+          <div className="panel-heading"><div><p className="eyebrow">Workspace administration</p><h3>Projects</h3></div><button className="button primary compact" onClick={startProjectCreate}>New project</button></div>
+          <div className="projects-layout">
+            <form className="project-form" onSubmit={saveProject}>
+              <p className="eyebrow">{editingProjectId ? "Edit project" : "Create project"}</p>
+              <label>Name<input value={projectDraft.name} onChange={(event) => setProjectDraft((current) => ({ ...current, name: event.target.value }))} placeholder="Migration project" required /></label>
+              <label>Description<textarea value={projectDraft.description} onChange={(event) => setProjectDraft((current) => ({ ...current, description: event.target.value }))} placeholder="What this project benchmarks" rows="3" /></label>
+              <label>Config path<input value={projectDraft.config_path} onChange={(event) => setProjectDraft((current) => ({ ...current, config_path: event.target.value }))} placeholder="examples/local-benchmark.json" /></label>
+              <div className="project-form-actions"><button className="button primary compact" type="submit">{editingProjectId ? "Update project" : "Create project"}</button>{editingProjectId && <button className="button secondary compact" type="button" onClick={startProjectCreate}>Cancel</button>}</div>
+            </form>
+            <div className="project-list">{projects.map((project) => <article className={`project-card ${workspace.project_id === project.id ? "selected-project" : ""}`} key={project.id}><div className="project-card-heading"><div><strong>{project.name}</strong><small>{project.id}</small></div>{workspace.project_id === project.id && <span className="result pass">Active</span>}</div><p>{project.description || "No description"}</p><small>{project.config_path || "Default configuration"}</small><div className="project-card-actions"><button className="button secondary compact" onClick={() => selectProject({ target: { value: project.id } })}>Select</button><button className="row-action" onClick={() => startProjectEdit(project)}>Edit</button>{project.id !== "default" && <button className="row-action danger-action" onClick={() => deleteProject(project.id)}>Delete</button>}</div></article>)}</div>
+          </div>
         </section>
 
         <section className="content-grid">
