@@ -26,6 +26,7 @@ from . import __version__
 from .adapters.factory import available_adapters, build_adapter
 from .adapters.validation import require_valid_adapter
 from .config import load_config, select_scenarios
+from .job_store import SQLiteJobStore
 from .quality import evaluate_saved_quality_gate
 from .reporting.csv import render_csv
 from .reporting.history import summarize_trends
@@ -34,6 +35,7 @@ from .runner import BenchmarkRunner
 
 _BACKEND_ROOT = Path(__file__).resolve().parents[2]
 _DEFAULT_CONFIG_PATH = _BACKEND_ROOT / "examples" / "local-benchmark.json"
+_DEFAULT_JOB_DB_PATH = _BACKEND_ROOT / "reports" / "agentstatebench-jobs.sqlite3"
 _DEFAULT_CORS_ORIGINS = (
     "http://localhost:5173",
     "http://127.0.0.1:5173",
@@ -92,6 +94,7 @@ class HealthResponse(BaseModel):
     job_count: int
     job_retention: int
     max_workers: int
+    job_storage_enabled: bool
     report_count: int
     history_enabled: bool
 
@@ -238,6 +241,7 @@ class ApiState:
     scenario_overrides: dict[str, dict[str, Any]] = field(default_factory=dict)
     job_retention: int = _DEFAULT_JOB_RETENTION
     max_workers: int = _DEFAULT_MAX_WORKERS
+    job_store: SQLiteJobStore | None = None
     started_monotonic: float = field(default_factory=time.monotonic)
     lock: Lock = field(default_factory=Lock)
     executor: ThreadPoolExecutor = field(init=False, repr=False)
@@ -248,6 +252,24 @@ class ApiState:
             max_workers=self.max_workers,
             thread_name_prefix="agentstatebench-worker",
         )
+        if self.job_store is not None:
+            for data in self.job_store.list_jobs():
+                status = data["status"]
+                error = data.get("error")
+                if status in {"queued", "running"}:
+                    status = "failed"
+                    error = "API restarted before the job completed."
+                job = RunJob(
+                    job_id=data["job_id"],
+                    status=status,
+                    progress=data["progress"],
+                    current_scenario=data.get("current_scenario"),
+                    report=data.get("report"),
+                    error=error,
+                )
+                self.jobs[job.job_id] = job
+                if status != data["status"]:
+                    self.job_store.save(job.to_dict())
 
     def remember(self, report: dict[str, Any]) -> None:
         run_id = str(report["run_id"])
@@ -296,12 +318,16 @@ class ApiState:
     def add_job(self, job: RunJob) -> None:
         with self.lock:
             self.jobs[job.job_id] = job
+            if self.job_store is not None:
+                self.job_store.save(job.to_dict())
             if len(self.jobs) <= self.job_retention:
                 return
             for job_id, retained_job in list(self.jobs.items()):
                 if retained_job.status in {"queued", "running"}:
                     continue
                 del self.jobs[job_id]
+                if self.job_store is not None:
+                    self.job_store.delete(job_id)
                 if len(self.jobs) <= self.job_retention:
                     break
 
@@ -315,6 +341,8 @@ class ApiState:
                 return None
             for key, value in changes.items():
                 setattr(job, key, value)
+            if self.job_store is not None:
+                self.job_store.save(job.to_dict())
             return job
 
     def get_job(self, job_id: str) -> RunJob | None:
@@ -330,6 +358,8 @@ class ApiState:
             job = self.jobs.get(job_id)
             if job is not None and job.status in {"queued", "running"}:
                 job.status = "cancelled"
+                if self.job_store is not None:
+                    self.job_store.save(job.to_dict())
             return job
 
     def archived_reports(self) -> list[dict[str, Any]]:
@@ -479,12 +509,16 @@ def create_app(
     history_dir: str | Path | None = None,
     job_retention: int | None = None,
     max_workers: int | None = None,
+    job_store_path: str | Path | None = None,
 ) -> FastAPI:
     """Create an API application using the supplied default benchmark config."""
 
     configured_path = config_path or os.getenv("AGENTSTATEBENCH_CONFIG")
     configured_history = history_dir or os.getenv("AGENTSTATEBENCH_HISTORY_DIR")
     configured_settings = os.getenv("AGENTSTATEBENCH_SETTINGS_PATH")
+    configured_job_db = job_store_path or os.getenv(
+        "AGENTSTATEBENCH_JOB_DB", str(_DEFAULT_JOB_DB_PATH)
+    )
     configured_job_retention = job_retention
     if configured_job_retention is None:
         try:
@@ -509,6 +543,7 @@ def create_app(
         settings_path=Path(configured_settings) if configured_settings else None,
         job_retention=configured_job_retention,
         max_workers=configured_max_workers,
+        job_store=SQLiteJobStore(configured_job_db),
     )
     state.load_settings()
     app = FastAPI(
@@ -587,6 +622,7 @@ def create_app(
             "job_count": len(state.jobs),
             "job_retention": state.job_retention,
             "max_workers": state.max_workers,
+            "job_storage_enabled": state.job_store is not None,
             "report_count": report_count,
             "history_enabled": state.history_dir is not None,
         }

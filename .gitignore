@@ -14,6 +14,7 @@ reports/*.json
 reports/*.html
 backend/reports/*.json
 backend/reports/*.html
+backend/reports/*.sqlite3
 .env
 .DS_Store
 frontend/node_modules/
