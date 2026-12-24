@@ -128,6 +128,7 @@ function App() {
   const [apiStatus, setApiStatus] = useState(null);
   const [isBootstrapping, setIsBootstrapping] = useState(true);
   const [scenarioConfig, setScenarioConfig] = useState([]);
+  const [scenarioCatalog, setScenarioCatalog] = useState([]);
   const [editingScenario, setEditingScenario] = useState("");
   const [scenarioDraft, setScenarioDraft] = useState({ description: "", tags: "", enabled: true });
   const [workspace, setWorkspace] = useState({ name: "AgentStateBench local" });
@@ -657,6 +658,17 @@ function App() {
     }
   }
 
+  async function loadScenarioCatalog(silent = false) {
+    try {
+      const response = await apiFetch(`${API_BASE_URL}/api/scenarios`);
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.detail || "Scenario catalog request failed");
+      setScenarioCatalog(payload.scenarios || []);
+    } catch (catalogError) {
+      if (!silent) setError(`Could not load scenario catalog: ${catalogError.message}`);
+    }
+  }
+
   async function saveScenarioConfig() {
     if (!editingScenario) return;
     try {
@@ -766,6 +778,7 @@ function App() {
       loadSchedules(),
       loadConfigDraft(),
       loadScenarioConfig(),
+      loadScenarioCatalog(true),
     ]).finally(() => setIsBootstrapping(false));
   }, []);
 
@@ -1142,6 +1155,7 @@ function App() {
           <a className={`nav-link ${activeSection === "projects" ? "active" : ""}`} href="#projects" onClick={() => { setActiveSection("projects"); setMobileNavOpen(false); }}>Projects</a>
           <a className={`nav-link ${activeSection === "profiles" ? "active" : ""}`} href="#profiles" onClick={() => { setActiveSection("profiles"); setMobileNavOpen(false); }}>Profiles</a>
           <a className={`nav-link ${activeSection === "jobs" ? "active" : ""}`} href="#jobs" onClick={() => { setActiveSection("jobs"); setMobileNavOpen(false); }}>Jobs</a>
+          <a className={`nav-link ${activeSection === "scenario-catalog" ? "active" : ""}`} href="#scenario-catalog" onClick={() => { setActiveSection("scenario-catalog"); setMobileNavOpen(false); }}>Scenario catalog</a>
           {[["Overview", "overview"], ["Scenarios", "scenarios"], ["Security", "security-overview"], ["Performance", "performance-overview"], ["Compare", "compare"], ["Quality gates", "quality-gates"], ["Scenario config", "scenario-config"], ["Suites", "suites"], ["Schedules", "schedules"], ["Config editor", "config-editor"], ["Adapters", "adapter-health"], ["History", "history"]].map(([label, target]) => <a className={`nav-link ${activeSection === target ? "active" : ""}`} href={`#${target}`} onClick={() => { setActiveSection(target); setMobileNavOpen(false); }} key={target}>{label}</a>)}
         </nav>
         <div className="sidebar-note">
@@ -1227,6 +1241,11 @@ function App() {
           {jobs.length ? <div className="job-list">{jobs.map((job) => <article className="job-card" key={job.job_id}><div className="job-card-heading"><div><strong>{job.job_id.slice(0, 12)}</strong><small>{job.request?.suite_id ? `Suite ${job.request.suite_id}` : (job.request?.category || "All scenarios")} · {job.request?.repeat || 1} repeat</small></div><span className={`result ${job.status === "completed" ? "pass" : job.status === "failed" || job.status === "cancelled" ? "fail" : "warn"}`}>{job.status}</span></div><div className="job-meta"><span>Attempt {job.attempt}/{job.max_attempts}</span><span>{job.progress || 0}%</span>{job.current_scenario && <span>{job.current_scenario}</span>}</div>{job.error && <div className="adapter-error">{job.error}</div>}<div className="job-actions">{job.report && <button className="button secondary compact" onClick={() => applyReport(job.report, `Job ${job.job_id.slice(0, 8)}`)}>View report</button>}{["failed", "cancelled"].includes(job.status) && <button className="button primary compact" disabled={isRunning} onClick={() => retryJob(job.job_id)}>Retry</button>}</div></article>)}</div> : <div className="empty-state"><span>↻</span><div><strong>No jobs recorded</strong><p>Run a benchmark to see queued, completed, failed, and retryable jobs here.</p></div></div>}
         </section>
 
+        <section id="scenario-catalog" className="panel scenario-catalog-panel">
+          <div className="panel-heading"><div><p className="eyebrow">Live benchmark definition</p><h3>Scenario catalog</h3></div><div className="scenario-catalog-actions"><span className="panel-meta">{scenarioCatalog.length} enabled scenarios</span><button className="button secondary compact" onClick={() => loadScenarioCatalog(false)}>Refresh catalog</button></div></div>
+          {scenarioCatalog.length ? <div className="scenario-catalog-grid">{scenarioCatalog.map((scenario) => <article className="catalog-card" key={scenario.id}><div className="catalog-card-heading"><strong>{scenario.id}</strong><span className="category-pill">{scenario.category}</span></div><p>{scenario.description || "No description"}</p>{scenario.tags?.length ? <div className="suite-categories">{scenario.tags.map((tag) => <span className="tag-chip" key={tag}>{tag}</span>)}</div> : <small>No tags</small>}</article>)}</div> : <div className="empty-state"><span>?</span><div><strong>Scenario catalog unavailable</strong><p>Start the backend API and refresh to load the active scenario definitions.</p></div></div>}
+        </section>
+
         <section className="content-grid">
           <article className="panel category-panel">
             <div className="panel-heading"><div><p className="eyebrow">Coverage</p><h3>Category health</h3></div><span className="panel-meta">{report.summary?.total ?? 0} checks</span></div>
@@ -1295,7 +1314,7 @@ function App() {
 
         <section id="suites" className="panel suites-panel">
           <div className="panel-heading"><div><p className="eyebrow">Reusable groups</p><h3>Scenario suites</h3></div><div className="suite-heading-actions"><button className="button secondary compact" onClick={() => { const suite = suites.find((item) => item.id === runSuite); if (suite) startSuiteEdit(suite); }} disabled={!runSuite}>Edit selected</button><button className="button primary compact" onClick={createSuite}>Create from current report</button></div></div>
-          {editingSuiteId && <form className="suite-form" onSubmit={saveSuiteEdit}><label>Name<input value={suiteDraft.name} onChange={(event) => setSuiteDraft((current) => ({ ...current, name: event.target.value }))} required /></label><label>Description<input value={suiteDraft.description} onChange={(event) => setSuiteDraft((current) => ({ ...current, description: event.target.value }))} /></label><fieldset><legend>Scenarios</legend><div className="suite-scenario-picker">{scenarioConfig.map((scenario) => <label key={scenario.id}><input type="checkbox" checked={suiteDraft.scenario_ids.includes(scenario.id)} onChange={() => toggleSuiteScenario(scenario.id)} /> {scenario.id}</label>)}</div></fieldset><div className="project-form-actions"><button className="button primary compact" type="submit">Save suite</button><button className="button secondary compact" type="button" onClick={() => setEditingSuiteId("")}>Cancel</button></div></form>}
+          {editingSuiteId && <form className="suite-form" onSubmit={saveSuiteEdit}><label>Name<input value={suiteDraft.name} onChange={(event) => setSuiteDraft((current) => ({ ...current, name: event.target.value }))} required /></label><label>Description<input value={suiteDraft.description} onChange={(event) => setSuiteDraft((current) => ({ ...current, description: event.target.value }))} /></label><fieldset><legend>Scenarios</legend><div className="suite-scenario-picker">{(scenarioCatalog.length ? scenarioCatalog : scenarioConfig).map((scenario) => <label key={scenario.id}><input type="checkbox" checked={suiteDraft.scenario_ids.includes(scenario.id)} onChange={() => toggleSuiteScenario(scenario.id)} /> {scenario.id}</label>)}</div></fieldset><div className="project-form-actions"><button className="button primary compact" type="submit">Save suite</button><button className="button secondary compact" type="button" onClick={() => setEditingSuiteId("")}>Cancel</button></div></form>}
           {suites.length ? <div className="suite-grid">{suites.map((suite) => <article className={`suite-card ${runSuite === suite.id ? "selected-suite" : ""}`} key={suite.id}><div className="suite-card-heading"><strong>{suite.name}</strong><span>{suite.scenario_count} scenarios</span></div><p>{suite.description || "Reusable scenario group"}</p><div className="suite-categories">{suite.categories.map((category) => <span className="category-pill" key={category}>{category}</span>)}</div><div className="suite-actions"><button className="button secondary compact" onClick={() => { setRunSuite(suite.id); showNotice(`Suite selected: ${suite.name}`); }}>Use for next run</button><button className="row-action" onClick={() => deleteSuite(suite.id)}>Delete</button></div></article>)}</div> : <div className="empty-state"><span>+</span><div><strong>No suites yet</strong><p>Create a reusable group from the scenarios in the current report.</p></div></div>}
         </section>
 
