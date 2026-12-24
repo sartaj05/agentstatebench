@@ -13,8 +13,11 @@ from threading import Lock, Thread
 from typing import Any
 from uuid import uuid4
 
-from fastapi import FastAPI, HTTPException, Query, Response
+from fastapi import FastAPI, HTTPException, Query, Request, Response
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from . import __version__
@@ -180,6 +183,14 @@ class HistoryResponse(BaseModel):
     has_more: bool
     entries: list[RunSummaryResponse]
     trends: dict[str, Any]
+
+
+class ApiErrorResponse(BaseModel):
+    error: str
+    message: str
+    detail: Any | None = None
+    details: Any | None = None
+    request_id: str | None = None
 
 
 @dataclass
@@ -479,6 +490,47 @@ def create_app(
         version=__version__,
     )
     app.state.agentstatebench = state
+
+    @app.middleware("http")
+    async def request_id_middleware(request: Request, call_next):
+        request_id = request.headers.get("X-Request-ID") or uuid4().hex
+        request.state.request_id = request_id
+        response = await call_next(request)
+        response.headers["X-Request-ID"] = request_id
+        return response
+
+    @app.exception_handler(HTTPException)
+    async def http_exception_handler(request: Request, exc: HTTPException) -> JSONResponse:
+        detail = jsonable_encoder(exc.detail)
+        message = detail if isinstance(detail, str) else "The request could not be completed."
+        return JSONResponse(
+            status_code=exc.status_code,
+            content={
+                "error": "http_error",
+                "message": message,
+                "detail": detail,
+                "details": detail if not isinstance(detail, str) else None,
+                "request_id": getattr(request.state, "request_id", None),
+            },
+            headers=exc.headers,
+        )
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_exception_handler(
+        request: Request, exc: RequestValidationError
+    ) -> JSONResponse:
+        details = jsonable_encoder(exc.errors())
+        return JSONResponse(
+            status_code=422,
+            content={
+                "error": "validation_error",
+                "message": "Request validation failed.",
+                "detail": details,
+                "details": details,
+                "request_id": getattr(request.state, "request_id", None),
+            },
+        )
+
     app.add_middleware(
         CORSMiddleware,
         allow_origins=_cors_origins(),
@@ -487,7 +539,11 @@ def create_app(
         allow_headers=["*"],
     )
 
-    @app.get("/api/health", response_model=HealthResponse)
+    @app.get(
+        "/api/health",
+        response_model=HealthResponse,
+        responses={400: {"model": ApiErrorResponse}, 422: {"model": ApiErrorResponse}},
+    )
     def health() -> HealthResponse:
         latest = state.latest()
         with state.lock:

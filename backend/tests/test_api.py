@@ -33,6 +33,32 @@ def test_openapi_exposes_typed_core_response_models() -> None:
     assert schema["paths"]["/api/runs/jobs"]["get"]["responses"]["200"]["content"]
 
 
+def test_api_errors_use_standard_envelope_and_request_id() -> None:
+    client = TestClient(create_app("examples/local-benchmark.json"))
+
+    response = client.post(
+        "/api/runs",
+        json={"scenario_ids": ["missing-scenario"]},
+        headers={"X-Request-ID": "interview-request-1"},
+    )
+
+    assert response.status_code == 400
+    assert response.headers["X-Request-ID"] == "interview-request-1"
+    assert response.json()["error"] == "http_error"
+    assert response.json()["message"]
+    assert response.json()["request_id"] == "interview-request-1"
+
+
+def test_validation_errors_use_standard_envelope() -> None:
+    client = TestClient(create_app("examples/local-benchmark.json"))
+
+    response = client.put("/api/workspace", json={})
+
+    assert response.status_code == 422
+    assert response.json()["error"] == "validation_error"
+    assert response.json()["details"]
+
+
 def test_config_and_scenarios_expose_active_benchmark() -> None:
     client = TestClient(create_app("examples/local-benchmark.json"))
 
