@@ -42,6 +42,10 @@ function escapeHtml(value) {
   return String(value ?? "").replace(/[&<>\"]/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" }[character]));
 }
 
+function escapeMarkdown(value) {
+  return String(value ?? "").replace(/\|/g, "\\|").replace(/\r?\n/g, " ");
+}
+
 function TrendBars({ entries, valueKey, tone, formatValue }) {
   const values = entries.map((entry) => Number(entry[valueKey] ?? 0));
   const maximum = Math.max(...values, 1);
@@ -439,6 +443,12 @@ function App() {
     downloadBlob(html, `${reportFileStem()}.html`, "text/html;charset=utf-8");
   }
 
+  function downloadMarkdown() {
+    const rows = (rawReport.comparisons || []).map((comparison) => `| ${escapeMarkdown(comparison.scenario_id)} | ${escapeMarkdown(comparison.category)} | ${comparison.passed ? "Passed" : "Failed"} | ${comparison.issues?.length || 0} |`).join("\n");
+    const markdown = `# ${escapeMarkdown(rawReport.project)}\n\n- Run ID: \`${escapeMarkdown(rawReport.run_id || "latest")}\`\n- Status: **${escapeMarkdown(rawReport.status || "unknown")}**\n- Pass rate: **${formatNumber((rawReport.pass_rate ?? 0) * 100, "%")}**\n- Target p95: **${formatNumber(rawReport.metrics?.target_p95_latency_ms, "ms")}**\n\n## Scenario results\n\n| Scenario | Category | Status | Issues |\n| --- | --- | --- | ---: |\n${rows || "| No scenarios | — | — | 0 |"}\n`;
+    downloadBlob(markdown, `${reportFileStem()}.md`, "text/markdown;charset=utf-8");
+  }
+
   async function downloadCsv() {
     if (!rawReport.run_id || rawReport.run_id === "demo-preview") {
       setError("Run a benchmark through the API before downloading CSV.");
@@ -581,6 +591,7 @@ function App() {
             <button className="button secondary" onClick={downloadReport}>Download JSON</button>
             <button className="button secondary" onClick={downloadCsv}>Download CSV</button>
             <button className="button secondary" onClick={downloadHtml}>Download HTML</button>
+            <button className="button secondary" onClick={downloadMarkdown}>Download Markdown</button>
             <button className="button secondary" onClick={validateCurrentReport}>Validate</button>
             <button className="button secondary theme-toggle" onClick={() => setTheme((current) => current === "dark" ? "light" : "dark")} aria-pressed={theme === "light"}>{theme === "dark" ? "Light mode" : "Dark mode"}</button>
             <a className="button secondary" href={API_DOCS_URL} target="_blank" rel="noreferrer">API docs</a>
