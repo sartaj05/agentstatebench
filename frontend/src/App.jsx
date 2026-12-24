@@ -3,6 +3,7 @@ import { Component, useEffect, useMemo, useRef, useState } from "react";
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "";
 const API_KEY = import.meta.env.VITE_API_KEY || "";
 const API_DOCS_URL = `${API_BASE_URL || "http://127.0.0.1:8000"}/docs`;
+const WEBHOOK_EVENTS = ["run.completed", "run.failed", "run.cancelled"];
 
 export function apiFetch(input, options = {}) {
   const headers = new Headers(options.headers || {});
@@ -156,6 +157,10 @@ function App() {
   const [selectedScheduleId, setSelectedScheduleId] = useState("");
   const [editingScheduleId, setEditingScheduleId] = useState("");
   const [scheduleDraft, setScheduleDraft] = useState({ name: "", interval_minutes: "60", enabled: true });
+  const [webhooks, setWebhooks] = useState([]);
+  const [webhookDeliveryEnabled, setWebhookDeliveryEnabled] = useState(false);
+  const [editingWebhookId, setEditingWebhookId] = useState("");
+  const [webhookDraft, setWebhookDraft] = useState({ name: "", url: "", events: ["run.completed"], enabled: true, secret: "" });
   const [configDraft, setConfigDraft] = useState("");
   const [configValidation, setConfigValidation] = useState(null);
   const [configSaving, setConfigSaving] = useState(false);
@@ -374,6 +379,88 @@ function App() {
       setSelectedScheduleId((current) => current || payload.schedules?.[0]?.id || "");
     } catch {
       setSchedules([]);
+    }
+  }
+
+  async function loadWebhooks() {
+    try {
+      const response = await apiFetch(`${API_BASE_URL}/api/webhooks`);
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.detail || "Webhooks request failed");
+      setWebhooks(payload.webhooks || []);
+      setWebhookDeliveryEnabled(Boolean(payload.delivery_enabled));
+    } catch {
+      setWebhooks([]);
+      setWebhookDeliveryEnabled(false);
+    }
+  }
+
+  function startWebhookCreate() {
+    setEditingWebhookId("");
+    setWebhookDraft({ name: "", url: "", events: ["run.completed"], enabled: true, secret: "" });
+  }
+
+  function startWebhookEdit(webhook) {
+    setEditingWebhookId(webhook.id);
+    setWebhookDraft({
+      name: webhook.name || "",
+      url: webhook.url || "",
+      events: [...(webhook.events || [])],
+      enabled: webhook.enabled !== false,
+      secret: "",
+    });
+  }
+
+  function toggleWebhookEvent(eventName) {
+    setWebhookDraft((current) => ({
+      ...current,
+      events: current.events.includes(eventName)
+        ? current.events.filter((item) => item !== eventName)
+        : [...current.events, eventName],
+    }));
+  }
+
+  async function saveWebhook(event) {
+    event.preventDefault();
+    if (!webhookDraft.name.trim() || !webhookDraft.url.trim() || !webhookDraft.events.length) return;
+    const editing = Boolean(editingWebhookId);
+    try {
+      const response = await apiFetch(`${API_BASE_URL}/api/webhooks${editing ? `/${editingWebhookId}` : ""}`, {
+        method: editing ? "PUT" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: webhookDraft.name.trim(),
+          url: webhookDraft.url.trim(),
+          events: webhookDraft.events,
+          enabled: webhookDraft.enabled,
+          secret: webhookDraft.secret.trim() || null,
+        }),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.detail || payload.message || "Webhook save failed");
+      setWebhooks((current) => editing
+        ? current.map((webhook) => webhook.id === payload.id ? payload : webhook)
+        : [...current, payload]);
+      startWebhookCreate();
+      showNotice(editing ? "Webhook subscription updated" : "Webhook subscription added");
+    } catch (webhookError) {
+      setError(`Could not save webhook: ${webhookError.message}`);
+    }
+  }
+
+  async function deleteWebhook(webhookId) {
+    if (!window.confirm("Delete this webhook subscription?")) return;
+    try {
+      const response = await apiFetch(`${API_BASE_URL}/api/webhooks/${webhookId}`, { method: "DELETE" });
+      if (!response.ok) {
+        const payload = await response.json().catch(() => ({}));
+        throw new Error(payload.detail || payload.message || "Webhook delete failed");
+      }
+      setWebhooks((current) => current.filter((webhook) => webhook.id !== webhookId));
+      if (editingWebhookId === webhookId) startWebhookCreate();
+      showNotice("Webhook subscription deleted");
+    } catch (webhookError) {
+      setError(`Could not delete webhook: ${webhookError.message}`);
     }
   }
 
@@ -786,6 +873,7 @@ function App() {
       loadProfiles(),
       loadSuites(),
       loadSchedules(),
+      loadWebhooks(),
       loadConfigDraft(),
       loadScenarioConfig(),
       loadScenarioCatalog(true),
@@ -1166,7 +1254,7 @@ function App() {
           <a className={`nav-link ${activeSection === "profiles" ? "active" : ""}`} href="#profiles" onClick={() => { setActiveSection("profiles"); setMobileNavOpen(false); }}>Profiles</a>
           <a className={`nav-link ${activeSection === "jobs" ? "active" : ""}`} href="#jobs" onClick={() => { setActiveSection("jobs"); setMobileNavOpen(false); }}>Jobs</a>
           <a className={`nav-link ${activeSection === "scenario-catalog" ? "active" : ""}`} href="#scenario-catalog" onClick={() => { setActiveSection("scenario-catalog"); setMobileNavOpen(false); }}>Scenario catalog</a>
-          {[["Overview", "overview"], ["Scenarios", "scenarios"], ["Security", "security-overview"], ["Performance", "performance-overview"], ["Compare", "compare"], ["Quality gates", "quality-gates"], ["Scenario config", "scenario-config"], ["Suites", "suites"], ["Schedules", "schedules"], ["Config editor", "config-editor"], ["Adapters", "adapter-health"], ["History", "history"]].map(([label, target]) => <a className={`nav-link ${activeSection === target ? "active" : ""}`} href={`#${target}`} onClick={() => { setActiveSection(target); setMobileNavOpen(false); }} key={target}>{label}</a>)}
+          {[["Overview", "overview"], ["Scenarios", "scenarios"], ["Security", "security-overview"], ["Performance", "performance-overview"], ["Compare", "compare"], ["Quality gates", "quality-gates"], ["Scenario config", "scenario-config"], ["Suites", "suites"], ["Schedules", "schedules"], ["Webhooks", "webhooks"], ["Config editor", "config-editor"], ["Adapters", "adapter-health"], ["History", "history"]].map(([label, target]) => <a className={`nav-link ${activeSection === target ? "active" : ""}`} href={`#${target}`} onClick={() => { setActiveSection(target); setMobileNavOpen(false); }} key={target}>{label}</a>)}
         </nav>
         <div className="sidebar-note">
           <span className={`pulse-dot ${apiStatus?.status === "offline" ? "offline-dot" : ""}`} />
@@ -1332,6 +1420,21 @@ function App() {
           <div className="panel-heading"><div><p className="eyebrow">Automation</p><h3>Scheduled benchmark runs</h3></div><div className="schedule-heading-actions"><select value={selectedScheduleId} onChange={(event) => setSelectedScheduleId(event.target.value)} aria-label="Schedule to edit"><option value="">Select schedule</option>{schedules.map((schedule) => <option key={schedule.id} value={schedule.id}>{schedule.name}</option>)}</select><button className="button secondary compact" onClick={() => { const schedule = schedules.find((item) => item.id === selectedScheduleId); if (schedule) startScheduleEdit(schedule); }} disabled={!selectedScheduleId}>Edit</button><button className="button secondary compact" onClick={() => { const schedule = schedules.find((item) => item.id === selectedScheduleId); if (schedule) toggleSchedule(schedule); }} disabled={!selectedScheduleId}>{schedules.find((item) => item.id === selectedScheduleId)?.enabled ? "Pause" : "Resume"}</button><button className="button primary compact" onClick={createSchedule}>Create schedule</button></div></div>
           {editingScheduleId && <form className="schedule-form" onSubmit={saveScheduleEdit}><label>Name<input value={scheduleDraft.name} onChange={(event) => setScheduleDraft((current) => ({ ...current, name: event.target.value }))} required /></label><label>Interval (minutes)<input type="number" min="1" value={scheduleDraft.interval_minutes} onChange={(event) => setScheduleDraft((current) => ({ ...current, interval_minutes: event.target.value }))} required /></label><label className="checkbox-label"><input type="checkbox" checked={scheduleDraft.enabled} onChange={(event) => setScheduleDraft((current) => ({ ...current, enabled: event.target.checked }))} /> Enabled</label><div className="project-form-actions"><button className="button primary compact" type="submit">Save schedule</button><button className="button secondary compact" type="button" onClick={() => setEditingScheduleId("")}>Cancel</button></div></form>}
           {schedules.length ? <div className="schedule-list">{schedules.map((schedule) => <article className="schedule-card" key={schedule.id}><div><strong>{schedule.name}</strong><p>{schedule.request?.suite_id ? `Suite ${suites.find((suite) => suite.id === schedule.request.suite_id)?.name || schedule.request.suite_id}` : "All configured scenarios"} · every {Math.round(schedule.interval_seconds / 60)} minutes</p></div><div className="schedule-meta"><span className={`result ${schedule.enabled ? "pass" : "fail"}`}>{schedule.enabled ? "Enabled" : "Paused"}</span><small>Next {new Date(schedule.next_run_at * 1000).toLocaleString()}</small></div><div className="schedule-actions"><button className="button secondary compact" onClick={() => triggerSchedule(schedule.id)}>Run now</button><button className="row-action" onClick={() => deleteSchedule(schedule.id)}>Delete</button></div>{schedule.last_error && <div className="adapter-error">{schedule.last_error}</div>}</article>)}</div> : <div className="empty-state"><span>◷</span><div><strong>No schedules yet</strong><p>Create an hourly schedule from the current suite and run options.</p></div></div>}
+        </section>
+
+        <section id="webhooks" className="panel webhooks-panel">
+          <div className="panel-heading"><div><p className="eyebrow">Event subscriptions</p><h3>Webhook registry</h3></div><div className="webhook-heading-actions"><span className={`result ${webhookDeliveryEnabled ? "pass" : "warn"}`}>{webhookDeliveryEnabled ? "Delivery enabled" : "Registry only"}</span><button className="button primary compact" onClick={startWebhookCreate}>New webhook</button></div></div>
+          <p className="subtle webhook-notice">Subscriptions are stored and validated here. Outbound delivery is disabled until secure opt-in delivery is configured.</p>
+          {editingWebhookId || webhookDraft.name || webhookDraft.url ? <form className="webhook-form" onSubmit={saveWebhook}>
+            <p className="eyebrow">{editingWebhookId ? "Edit subscription" : "Add subscription"}</p>
+            <label>Name<input value={webhookDraft.name} onChange={(event) => setWebhookDraft((current) => ({ ...current, name: event.target.value }))} placeholder="Release notifications" required /></label>
+            <label>HTTPS endpoint<input type="url" value={webhookDraft.url} onChange={(event) => setWebhookDraft((current) => ({ ...current, url: event.target.value }))} placeholder="https://hooks.example.com/agentstatebench" required /></label>
+            <fieldset><legend>Events</legend><div className="webhook-event-picker">{WEBHOOK_EVENTS.map((eventName) => <label key={eventName}><input type="checkbox" checked={webhookDraft.events.includes(eventName)} onChange={() => toggleWebhookEvent(eventName)} /> {eventName}</label>)}</div></fieldset>
+            <label className="checkbox-label"><input type="checkbox" checked={webhookDraft.enabled} onChange={(event) => setWebhookDraft((current) => ({ ...current, enabled: event.target.checked }))} /> Enabled for future delivery</label>
+            <label>Signing secret <span className="subtle">(optional; blank keeps the existing secret when editing)</span><input type="password" value={webhookDraft.secret} onChange={(event) => setWebhookDraft((current) => ({ ...current, secret: event.target.value }))} placeholder="Stored securely for opt-in delivery" autoComplete="new-password" /></label>
+            <div className="project-form-actions"><button className="button primary compact" type="submit">{editingWebhookId ? "Update webhook" : "Add webhook"}</button><button className="button secondary compact" type="button" onClick={startWebhookCreate}>Cancel</button></div>
+          </form> : null}
+          {webhooks.length ? <div className="webhook-list">{webhooks.map((webhook) => <article className="webhook-card" key={webhook.id}><div className="webhook-card-heading"><div><strong>{webhook.name}</strong><small>{webhook.id}</small></div><span className={`result ${webhook.enabled ? "pass" : "fail"}`}>{webhook.enabled ? "Enabled" : "Paused"}</span></div><p className="webhook-url">{webhook.url}</p><div className="webhook-events">{webhook.events.map((eventName) => <span className="tag-chip" key={eventName}>{eventName}</span>)}{webhook.has_secret && <span className="secret-badge">Secret configured</span>}</div><div className="webhook-actions"><button className="button secondary compact" onClick={() => startWebhookEdit(webhook)}>Edit</button><button className="row-action danger-action" onClick={() => deleteWebhook(webhook.id)}>Delete</button></div></article>)}</div> : <div className="empty-state"><span>↗</span><div><strong>No webhook subscriptions</strong><p>Add an HTTPS endpoint to prepare event notifications for a future secure delivery opt-in.</p></div></div>}
         </section>
 
         <section id="config-editor" className="panel config-editor-panel">

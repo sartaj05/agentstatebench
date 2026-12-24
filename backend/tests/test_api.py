@@ -423,6 +423,88 @@ def test_schedule_rejects_invalid_run_request() -> None:
     assert "Unknown scenario" in response.json()["detail"]
 
 
+def test_webhook_registry_supports_crud_and_persists_without_exposing_secret(tmp_path) -> None:
+    settings_path = tmp_path / "settings.json"
+    app = create_app("examples/local-benchmark.json")
+    app.state.agentstatebench.settings_path = settings_path
+    client = TestClient(app)
+
+    created = client.post(
+        "/api/webhooks",
+        json={
+            "name": "Release notifications",
+            "url": "https://hooks.example.test/agentstatebench",
+            "events": ["run.completed", "run.completed", "run.failed"],
+            "secret": "local-signing-secret",
+        },
+    )
+
+    assert created.status_code == 201
+    webhook = created.json()
+    assert webhook["name"] == "Release notifications"
+    assert webhook["events"] == ["run.completed", "run.failed"]
+    assert webhook["has_secret"] is True
+    assert "secret" not in webhook
+    assert client.get("/api/webhooks").json()["delivery_enabled"] is False
+    assert settings_path.exists()
+
+    restarted = create_app("examples/local-benchmark.json")
+    restarted.state.agentstatebench.settings_path = settings_path
+    restarted.state.agentstatebench.load_settings()
+    restarted_client = TestClient(restarted)
+    assert restarted_client.get("/api/webhooks").json()["webhooks"][0]["id"] == webhook["id"]
+
+    updated = client.put(
+        f"/api/webhooks/{webhook['id']}",
+        json={
+            "name": "Release and failure notifications",
+            "url": "https://hooks.example.test/agentstatebench-v2",
+            "events": ["run.cancelled"],
+            "enabled": False,
+        },
+    )
+    assert updated.status_code == 200
+    assert updated.json()["enabled"] is False
+    assert updated.json()["has_secret"] is True
+
+    deleted = client.delete(f"/api/webhooks/{webhook['id']}")
+    assert deleted.status_code == 204
+    assert client.get("/api/webhooks").json()["webhooks"] == []
+
+
+def test_webhook_registry_rejects_invalid_urls_and_events() -> None:
+    client = TestClient(create_app("examples/local-benchmark.json"))
+
+    invalid_url = client.post(
+        "/api/webhooks",
+        json={"name": "Invalid URL", "url": "ftp://hooks.example.test/path"},
+    )
+    assert invalid_url.status_code == 400
+    assert "http or https" in invalid_url.json()["detail"]
+
+    invalid_event = client.post(
+        "/api/webhooks",
+        json={
+            "name": "Invalid event",
+            "url": "https://hooks.example.test/path",
+            "events": ["report.deleted"],
+        },
+    )
+    assert invalid_event.status_code == 400
+    assert "Unsupported webhook event" in invalid_event.json()["detail"]
+
+    empty_events = client.post(
+        "/api/webhooks",
+        json={
+            "name": "Empty events",
+            "url": "https://hooks.example.test/path",
+            "events": [],
+        },
+    )
+    assert empty_events.status_code == 400
+    assert "at least one event" in empty_events.json()["detail"]
+
+
 def test_workspace_and_scenario_settings_survive_api_restart(tmp_path) -> None:
     settings_path = tmp_path / "settings.json"
     client = TestClient(create_app("examples/local-benchmark.json"))

@@ -14,6 +14,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from threading import Event, Lock, Thread
 from typing import Any
+from urllib.parse import urlparse
 from uuid import uuid4
 
 from fastapi import FastAPI, HTTPException, Query, Request, Response
@@ -170,6 +171,30 @@ class ScheduleResponse(BaseModel):
 
 class ScheduleListResponse(BaseModel):
     schedules: list[ScheduleResponse]
+
+
+class WebhookRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+    url: str = Field(min_length=8, max_length=500)
+    events: list[str] = Field(default_factory=lambda: ["run.completed"])
+    enabled: bool = True
+    secret: str | None = Field(default=None, max_length=200)
+
+
+class WebhookResponse(BaseModel):
+    id: str
+    name: str
+    url: str
+    events: list[str]
+    enabled: bool
+    has_secret: bool
+    created_at: float
+    updated_at: float
+
+
+class WebhookListResponse(BaseModel):
+    webhooks: list[WebhookResponse]
+    delivery_enabled: bool
 
 
 class HealthResponse(BaseModel):
@@ -363,6 +388,7 @@ class ApiState:
     profiles: dict[str, dict[str, Any]] = field(default_factory=dict)
     suites: dict[str, dict[str, Any]] = field(default_factory=dict)
     schedules: dict[str, dict[str, Any]] = field(default_factory=dict)
+    webhooks: dict[str, dict[str, Any]] = field(default_factory=dict)
     history_dir: Path | None = None
     settings_path: Path | None = None
     scenario_overrides: dict[str, dict[str, Any]] = field(default_factory=dict)
@@ -550,6 +576,11 @@ class ApiState:
             self.schedules = {
                 str(key): value for key, value in schedules.items() if isinstance(value, dict)
             }
+        webhooks = data.get("webhooks")
+        if isinstance(webhooks, dict):
+            self.webhooks = {
+                str(key): value for key, value in webhooks.items() if isinstance(value, dict)
+            }
         overrides = data.get("scenario_overrides")
         if isinstance(overrides, dict):
             self.scenario_overrides = {
@@ -567,6 +598,7 @@ class ApiState:
             "profiles": self.profiles,
             "suites": self.suites,
             "schedules": self.schedules,
+            "webhooks": self.webhooks,
             "scenario_overrides": self.scenario_overrides,
         }
         self.settings_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
@@ -665,6 +697,57 @@ def _schedule_data(schedule: dict[str, Any]) -> dict[str, Any]:
         "last_error": schedule.get("last_error"),
         "created_at": float(schedule.get("created_at", 0)),
         "updated_at": float(schedule.get("updated_at", 0)),
+    }
+
+
+_WEBHOOK_EVENTS = frozenset({"run.completed", "run.failed", "run.cancelled"})
+
+
+def _webhook_data(webhook: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "id": str(webhook["id"]),
+        "name": str(webhook.get("name", webhook["id"])),
+        "url": str(webhook.get("url", "")),
+        "events": list(webhook.get("events", [])),
+        "enabled": bool(webhook.get("enabled", True)),
+        "has_secret": bool(webhook.get("secret")),
+        "created_at": float(webhook.get("created_at", 0)),
+        "updated_at": float(webhook.get("updated_at", 0)),
+    }
+
+
+def _validated_webhook(request: WebhookRequest) -> dict[str, Any]:
+    name = request.name.strip()
+    if not name:
+        raise HTTPException(status_code=400, detail="Webhook name cannot be empty")
+
+    url = request.url.strip()
+    parsed_url = urlparse(url)
+    if parsed_url.scheme not in {"http", "https"} or not parsed_url.netloc:
+        raise HTTPException(
+            status_code=400,
+            detail="Webhook URL must be an absolute http or https URL",
+        )
+
+    events = list(dict.fromkeys(event.strip() for event in request.events if event.strip()))
+    unsupported = sorted(set(events) - _WEBHOOK_EVENTS)
+    if unsupported:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unsupported webhook event(s): {', '.join(unsupported)}",
+        )
+    if not events:
+        raise HTTPException(
+            status_code=400,
+            detail="A webhook must subscribe to at least one event",
+        )
+
+    return {
+        "name": name,
+        "url": url,
+        "events": events,
+        "enabled": request.enabled,
+        "secret": request.secret.strip() if request.secret and request.secret.strip() else None,
     }
 
 
@@ -1504,6 +1587,55 @@ def create_app(
         if schedule_id not in state.schedules:
             raise HTTPException(status_code=404, detail=f"Unknown schedule id: {schedule_id}")
         del state.schedules[schedule_id]
+        state.save_settings()
+        return Response(status_code=204)
+
+    @app.get("/api/webhooks", response_model=WebhookListResponse)
+    def list_webhooks() -> WebhookListResponse:
+        return {
+            "webhooks": [_webhook_data(item) for item in state.webhooks.values()],
+            "delivery_enabled": False,
+        }
+
+    @app.post("/api/webhooks", response_model=WebhookResponse, status_code=201)
+    def create_webhook(request: WebhookRequest) -> dict[str, Any]:
+        webhook = _validated_webhook(request)
+        now = time.time()
+        webhook.update(
+            {
+                "id": f"webhook-{uuid4().hex[:10]}",
+                "created_at": now,
+                "updated_at": now,
+            }
+        )
+        state.webhooks[webhook["id"]] = webhook
+        state.save_settings()
+        return _webhook_data(webhook)
+
+    @app.put("/api/webhooks/{webhook_id}", response_model=WebhookResponse)
+    def update_webhook(webhook_id: str, request: WebhookRequest) -> dict[str, Any]:
+        webhook = state.webhooks.get(webhook_id)
+        if webhook is None:
+            raise HTTPException(status_code=404, detail=f"Unknown webhook id: {webhook_id}")
+        validated = _validated_webhook(request)
+        if request.secret is None:
+            validated["secret"] = webhook.get("secret")
+        validated.update(
+            {
+                "id": webhook_id,
+                "created_at": webhook.get("created_at", time.time()),
+                "updated_at": time.time(),
+            }
+        )
+        state.webhooks[webhook_id] = validated
+        state.save_settings()
+        return _webhook_data(validated)
+
+    @app.delete("/api/webhooks/{webhook_id}", status_code=204)
+    def delete_webhook(webhook_id: str) -> Response:
+        if webhook_id not in state.webhooks:
+            raise HTTPException(status_code=404, detail=f"Unknown webhook id: {webhook_id}")
+        del state.webhooks[webhook_id]
         state.save_settings()
         return Response(status_code=204)
 
