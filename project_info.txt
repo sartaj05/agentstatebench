@@ -17,11 +17,14 @@ comparison rules, configuration validation, CLI commands, multiple report format
 baseline and history workflows, quality gates, state fingerprints, retries, scenario
 isolation, and report validation.
 
-Version `0.1.1` is prepared with a documented release checklist; publication still requires
+Version `0.1.2` is prepared with a documented release checklist; publication still requires
 the repository’s GitHub trusted publisher and PyPI project configuration.
 
-The repository is organized as a full-stack workspace: Python benchmark code lives in
-`backend/`, while the React/Vite dashboard lives in `frontend/`.
+The repository is organized as a full-stack workspace: Python benchmark code and the
+FastAPI execution service live in `backend/`, while the React/Vite dashboard lives in
+`frontend/`. The dashboard connects to the API for live jobs, progress, history, projects,
+profiles, suites, schedules, configuration validation, and diagnostics, while retaining
+JSON report loading for offline review.
 
 The built-in OpenAI-compatible adapter and a SQLite-backed agent example are available.
 The shipped security benchmark covers permission escalation and forbidden tool exposure.
@@ -369,8 +372,8 @@ The package is currently an Alpha foundation release and is installed directly f
 
 ## Quick Start
 
-Run Python benchmark commands from the `backend/` directory. The React dashboard is
-started separately from `frontend/`.
+Run Python benchmark commands and start the FastAPI service from the `backend/` directory.
+The React dashboard is started separately from `frontend/`.
 
 The current CLI experience is:
 
@@ -393,6 +396,15 @@ agentstatebench demo
 
 The demo runs the local example, applies a strict quality gate, validates the saved
 report, and writes an HTML report to `reports/demo.html`.
+
+Start the live API with:
+
+```bash
+agentstatebench-api --host 127.0.0.1 --port 8000
+```
+
+Then run the React dashboard from `frontend/` with `npm run dev` and open
+`http://localhost:5173`.
 
 Run the migration tests:
 

@@ -16,7 +16,8 @@ flowchart LR
     Compare --> Report["Report model"]
     Report --> Renderers["JSON / HTML / Markdown / JUnit"]
     Report --> History["History and baselines"]
-    Renderers --> Frontend["React frontend"]
+    Renderers --> API["FastAPI execution API"]
+    API --> Frontend["React frontend"]
 ```
 
 The runner owns lifecycle and state migration. Adapters own provider behavior. Comparison
@@ -56,6 +57,11 @@ sequenceDiagram
 6. Reporting modules serialize the complete result.
 
 Reports include `schema_version` and the logical source/target adapter names so consumers can validate and route results without inspecting configuration files.
+
+The FastAPI service exposes typed endpoints for configuration, scenarios, projects,
+profiles, suites, schedules, benchmark jobs, history, quality gates, adapter health, and
+report validation. The React dashboard uses those endpoints for live execution and falls
+back to local report loading when an API is not available.
 
 Every report also includes aggregated latency, token, scenario-count, and adapter-error metrics for quick trend analysis.
 

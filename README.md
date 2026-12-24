@@ -28,7 +28,10 @@ The shipped `backend/examples/security-benchmark.json` adds permission-escalatio
 scenarios that run against the credential-free MockAgent.
 Other provider and framework integrations are not implemented yet; they should be added
 as adapters without changing the runner or report formats.
-The React dashboard lives in `frontend/` and loads generated JSON reports from the backend.
+The React dashboard lives in `frontend/` and connects to the FastAPI service for live
+benchmark jobs, progress streaming, history, project/workspace management, profiles,
+scenario suites, schedules, configuration validation, and report exports. It can also
+load a generated JSON report for offline review.
 
 ## Flow
 
@@ -260,6 +263,14 @@ To integrate a real agent, implement the `AgentAdapter` protocol in `backend/src
 
 ## React frontend
 
+Start the API from one terminal:
+
+```powershell
+cd backend
+pip install -e ".[api]"
+agentstatebench-api --host 127.0.0.1 --port 8000
+```
+
 Start the dashboard in a second terminal:
 
 ```powershell
@@ -268,8 +279,10 @@ npm install
 npm run dev
 ```
 
-Run `agentstatebench demo` from `backend/`, then use **Load report JSON** in the React
-dashboard to select `backend/reports/demo.json`.
+Open `http://localhost:5173`. The dashboard uses the Vite `/api` proxy to reach the
+backend, so **Run benchmark** executes a real API job and displays live progress. For
+offline review, run `agentstatebench demo` from `backend/`, then use **Load report JSON**
+to select `backend/reports/demo.json`.
 
 CI runs the local example benchmark and uploads JSON, JUnit, and history reports as build artifacts.
 Publishing a GitHub Release starts `.github/workflows/release.yml`, which reruns lint and
@@ -299,6 +312,8 @@ See [the 0.1.2 release checklist](docs/release-0.1.2.md) for local and deploymen
 - [x] Exact, contains, regex, semantic JSON, retry, isolation, and performance checks.
 - [x] Baselines, history, quality gates, state fingerprints, safe default redaction, and report validation.
 - [x] JSON, JSONL, CSV, HTML, Markdown, JUnit, and terminal reporting.
+- [x] FastAPI execution API with typed responses, standard errors, job persistence, live progress, and API-key support.
+- [x] React dashboard integration for runs, history, projects, profiles, suites, schedules, configuration, and diagnostics.
 
 ### Next implementation milestones
 
@@ -307,7 +322,7 @@ See [the 0.1.2 release checklist](docs/release-0.1.2.md) for local and deploymen
 - [x] Package build validation in development dependencies and CI.
 - [x] GitHub Release workflow with PyPI trusted publishing.
 - [ ] First public package publication and repository trusted-publisher configuration.
-- [ ] Scenario and report schemas for external tooling.
+- [x] Scenario and report schemas for external tooling.
 - [ ] Larger integration-scale performance and security benchmarks.
 
 ## License
