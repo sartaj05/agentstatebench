@@ -114,6 +114,7 @@ function App() {
   const [activeJobId, setActiveJobId] = useState("");
   const [isLoadingReport, setIsLoadingReport] = useState(false);
   const [history, setHistory] = useState({ entries: [], trends: { runs: 0 } });
+  const [jobs, setJobs] = useState([]);
   const [scenarioQuery, setScenarioQuery] = useState("");
   const [scenarioCategory, setScenarioCategory] = useState("all");
   const [scenarioStatus, setScenarioStatus] = useState("all");
@@ -229,6 +230,17 @@ function App() {
         : { left: payload.entries?.[1]?.run_id || "", right: payload.entries?.[0]?.run_id || "" });
     } catch (historyError) {
       if (!silent) setError(`Could not load history: ${historyError.message}`);
+    }
+  }
+
+  async function loadJobs(silent = false) {
+    try {
+      const response = await apiFetch(`${API_BASE_URL}/api/runs/jobs?limit=20`);
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.detail || "Jobs request failed");
+      setJobs(payload.jobs || []);
+    } catch (jobsError) {
+      if (!silent) setError(`Could not load jobs: ${jobsError.message}`);
     }
   }
 
@@ -744,6 +756,7 @@ function App() {
   useEffect(() => {
     Promise.all([
       loadHistory(true),
+      loadJobs(true),
       loadAdapterHealth(true),
       loadApiStatus(),
       loadWorkspace(),
@@ -1041,6 +1054,7 @@ function App() {
     setSelectedId(job.report.comparisons[0]?.scenario_id ?? "");
     setFileName("Latest API run");
     await loadHistory(true);
+    await loadJobs(true);
     showNotice(successMessage);
     return job;
   }
@@ -1059,6 +1073,24 @@ function App() {
     } finally {
       setIsRunning(false);
       setActiveJobId("");
+    }
+  }
+
+  async function retryJob(jobId) {
+    setIsRunning(true);
+    setRunProgress({ progress: 0, currentScenario: "Preparing retry" });
+    setError("");
+    try {
+      const response = await apiFetch(`${API_BASE_URL}/api/runs/jobs/${jobId}/retry`, { method: "POST" });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.detail || `Retry request failed (${response.status})`);
+      await consumeRunJob(payload, "Benchmark retry completed");
+    } catch (retryError) {
+      setError(`Could not retry job: ${retryError.message}`);
+    } finally {
+      setIsRunning(false);
+      setActiveJobId("");
+      await loadJobs(true);
     }
   }
 
@@ -1089,6 +1121,7 @@ function App() {
     if (!activeJobId) return;
     try {
       await apiFetch(`${API_BASE_URL}/api/runs/jobs/${activeJobId}/cancel`, { method: "POST" });
+      await loadJobs(true);
     } catch (cancelError) {
       setError(`Could not cancel benchmark: ${cancelError.message}`);
     }
@@ -1108,6 +1141,7 @@ function App() {
         <nav>
           <a className={`nav-link ${activeSection === "projects" ? "active" : ""}`} href="#projects" onClick={() => { setActiveSection("projects"); setMobileNavOpen(false); }}>Projects</a>
           <a className={`nav-link ${activeSection === "profiles" ? "active" : ""}`} href="#profiles" onClick={() => { setActiveSection("profiles"); setMobileNavOpen(false); }}>Profiles</a>
+          <a className={`nav-link ${activeSection === "jobs" ? "active" : ""}`} href="#jobs" onClick={() => { setActiveSection("jobs"); setMobileNavOpen(false); }}>Jobs</a>
           {[["Overview", "overview"], ["Scenarios", "scenarios"], ["Security", "security-overview"], ["Performance", "performance-overview"], ["Compare", "compare"], ["Quality gates", "quality-gates"], ["Scenario config", "scenario-config"], ["Suites", "suites"], ["Schedules", "schedules"], ["Config editor", "config-editor"], ["Adapters", "adapter-health"], ["History", "history"]].map(([label, target]) => <a className={`nav-link ${activeSection === target ? "active" : ""}`} href={`#${target}`} onClick={() => { setActiveSection(target); setMobileNavOpen(false); }} key={target}>{label}</a>)}
         </nav>
         <div className="sidebar-note">
@@ -1186,6 +1220,11 @@ function App() {
         <section id="profiles" className="panel profiles-panel">
           <div className="panel-heading"><div><p className="eyebrow">Reusable run options</p><h3>Benchmark profiles</h3></div><button className="button primary compact" onClick={saveProfile}>Save current options</button></div>
           {profiles.length ? <div className="profile-grid">{profiles.map((profile) => <article className={`profile-card ${selectedProfileId === profile.id ? "selected-profile" : ""}`} key={profile.id}><div className="profile-card-heading"><div><strong>{profile.name}</strong><small>{profile.id}</small></div>{selectedProfileId === profile.id && <span className="result pass">Selected</span>}</div><p>{profile.options?.suite_id ? `Suite ${suites.find((suite) => suite.id === profile.options.suite_id)?.name || profile.options.suite_id}` : (profile.options?.category || "All scenarios")} · repeat {profile.options?.repeat || 1}</p><div className="profile-actions"><button className="button secondary compact" onClick={() => applyProfile(profile)}>Use</button><button className="button primary compact" disabled={isRunning} onClick={() => runProfile(profile.id)}>Run now</button><button className="row-action" onClick={() => updateProfile(profile)}>Edit</button><button className="row-action danger-action" onClick={() => deleteProfile(profile.id)}>Delete</button></div></article>)}</div> : <div className="empty-state"><span>+</span><div><strong>No saved profiles</strong><p>Save the current benchmark options to reuse them later.</p></div></div>}
+        </section>
+
+        <section id="jobs" className="panel jobs-panel">
+          <div className="panel-heading"><div><p className="eyebrow">Execution history</p><h3>Benchmark jobs</h3></div><button className="button secondary compact" onClick={() => loadJobs(false)}>Refresh jobs</button></div>
+          {jobs.length ? <div className="job-list">{jobs.map((job) => <article className="job-card" key={job.job_id}><div className="job-card-heading"><div><strong>{job.job_id.slice(0, 12)}</strong><small>{job.request?.suite_id ? `Suite ${job.request.suite_id}` : (job.request?.category || "All scenarios")} · {job.request?.repeat || 1} repeat</small></div><span className={`result ${job.status === "completed" ? "pass" : job.status === "failed" || job.status === "cancelled" ? "fail" : "warn"}`}>{job.status}</span></div><div className="job-meta"><span>Attempt {job.attempt}/{job.max_attempts}</span><span>{job.progress || 0}%</span>{job.current_scenario && <span>{job.current_scenario}</span>}</div>{job.error && <div className="adapter-error">{job.error}</div>}<div className="job-actions">{job.report && <button className="button secondary compact" onClick={() => applyReport(job.report, `Job ${job.job_id.slice(0, 8)}`)}>View report</button>}{["failed", "cancelled"].includes(job.status) && <button className="button primary compact" disabled={isRunning} onClick={() => retryJob(job.job_id)}>Retry</button>}</div></article>)}</div> : <div className="empty-state"><span>↻</span><div><strong>No jobs recorded</strong><p>Run a benchmark to see queued, completed, failed, and retryable jobs here.</p></div></div>}
         </section>
 
         <section className="content-grid">
