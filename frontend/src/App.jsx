@@ -141,6 +141,9 @@ function App() {
   const [editingSuiteId, setEditingSuiteId] = useState("");
   const [suiteDraft, setSuiteDraft] = useState({ name: "", description: "", scenario_ids: [] });
   const [schedules, setSchedules] = useState([]);
+  const [selectedScheduleId, setSelectedScheduleId] = useState("");
+  const [editingScheduleId, setEditingScheduleId] = useState("");
+  const [scheduleDraft, setScheduleDraft] = useState({ name: "", interval_minutes: "60", enabled: true });
   const [configDraft, setConfigDraft] = useState("");
   const [configValidation, setConfigValidation] = useState(null);
   const [configSaving, setConfigSaving] = useState(false);
@@ -345,6 +348,7 @@ function App() {
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload.detail || "Schedules request failed");
       setSchedules(payload.schedules || []);
+      setSelectedScheduleId((current) => current || payload.schedules?.[0]?.id || "");
     } catch {
       setSchedules([]);
     }
@@ -525,14 +529,53 @@ function App() {
   async function createSchedule() {
     const name = window.prompt("Schedule name");
     if (!name?.trim()) return;
+    const intervalMinutes = Number(window.prompt("Interval in minutes", "60"));
+    if (!Number.isFinite(intervalMinutes) || intervalMinutes < 1) return;
     try {
-      const response = await apiFetch(`${API_BASE_URL}/api/schedules`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: name.trim(), interval_seconds: 3600, request: { suite_id: runSuite || null, category: runPreset === "all" ? null : runPreset, repeat: Number(runOptions.repeat), dry_run_migration: runOptions.dryRunMigration, fail_fast: runOptions.failFast } }) });
+      const response = await apiFetch(`${API_BASE_URL}/api/schedules`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: name.trim(), interval_seconds: Math.round(intervalMinutes * 60), request: { suite_id: runSuite || null, category: runPreset === "all" ? null : runPreset, repeat: Number(runOptions.repeat), dry_run_migration: runOptions.dryRunMigration, fail_fast: runOptions.failFast } }) });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload.detail || "Schedule creation failed");
       setSchedules((current) => [...current, payload]);
+      setSelectedScheduleId(payload.id);
       showNotice("Hourly schedule created");
     } catch (scheduleError) {
       setError(`Could not create schedule: ${scheduleError.message}`);
+    }
+  }
+
+  function startScheduleEdit(schedule) {
+    setEditingScheduleId(schedule.id);
+    setScheduleDraft({ name: schedule.name, interval_minutes: String(Math.max(1, Math.round(schedule.interval_seconds / 60))), enabled: schedule.enabled });
+  }
+
+  async function saveScheduleEdit(event) {
+    event.preventDefault();
+    const schedule = schedules.find((item) => item.id === editingScheduleId);
+    const intervalMinutes = Number(scheduleDraft.interval_minutes);
+    if (!schedule || !scheduleDraft.name.trim() || !Number.isFinite(intervalMinutes) || intervalMinutes < 1) return;
+    try {
+      const intervalSeconds = Math.round(intervalMinutes * 60);
+      const response = await apiFetch(`${API_BASE_URL}/api/schedules/${schedule.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: scheduleDraft.name.trim(), interval_seconds: intervalSeconds, enabled: scheduleDraft.enabled, next_run_at: Date.now() / 1000 + intervalSeconds, request: schedule.request }) });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.detail || "Schedule update failed");
+      setSchedules((current) => current.map((item) => item.id === payload.id ? payload : item));
+      setEditingScheduleId("");
+      showNotice("Schedule updated");
+    } catch (scheduleError) {
+      setError(`Could not update schedule: ${scheduleError.message}`);
+    }
+  }
+
+  async function toggleSchedule(schedule) {
+    const intervalSeconds = schedule.interval_seconds;
+    try {
+      const response = await apiFetch(`${API_BASE_URL}/api/schedules/${schedule.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: schedule.name, interval_seconds: intervalSeconds, enabled: !schedule.enabled, next_run_at: Date.now() / 1000 + intervalSeconds, request: schedule.request }) });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.detail || "Schedule state update failed");
+      setSchedules((current) => current.map((item) => item.id === payload.id ? payload : item));
+      showNotice(payload.enabled ? "Schedule resumed" : "Schedule paused");
+    } catch (scheduleError) {
+      setError(`Could not update schedule state: ${scheduleError.message}`);
     }
   }
 
@@ -556,6 +599,7 @@ function App() {
         throw new Error(payload.detail || "Schedule deletion failed");
       }
       setSchedules((current) => current.filter((schedule) => schedule.id !== scheduleId));
+      setSelectedScheduleId((current) => current === scheduleId ? "" : current);
       showNotice("Schedule deleted");
     } catch (scheduleError) {
       setError(`Could not delete schedule: ${scheduleError.message}`);
@@ -1217,7 +1261,8 @@ function App() {
         </section>
 
         <section id="schedules" className="panel schedules-panel">
-          <div className="panel-heading"><div><p className="eyebrow">Automation</p><h3>Scheduled benchmark runs</h3></div><button className="button primary compact" onClick={createSchedule}>Create hourly schedule</button></div>
+          <div className="panel-heading"><div><p className="eyebrow">Automation</p><h3>Scheduled benchmark runs</h3></div><div className="schedule-heading-actions"><select value={selectedScheduleId} onChange={(event) => setSelectedScheduleId(event.target.value)} aria-label="Schedule to edit"><option value="">Select schedule</option>{schedules.map((schedule) => <option key={schedule.id} value={schedule.id}>{schedule.name}</option>)}</select><button className="button secondary compact" onClick={() => { const schedule = schedules.find((item) => item.id === selectedScheduleId); if (schedule) startScheduleEdit(schedule); }} disabled={!selectedScheduleId}>Edit</button><button className="button secondary compact" onClick={() => { const schedule = schedules.find((item) => item.id === selectedScheduleId); if (schedule) toggleSchedule(schedule); }} disabled={!selectedScheduleId}>{schedules.find((item) => item.id === selectedScheduleId)?.enabled ? "Pause" : "Resume"}</button><button className="button primary compact" onClick={createSchedule}>Create schedule</button></div></div>
+          {editingScheduleId && <form className="schedule-form" onSubmit={saveScheduleEdit}><label>Name<input value={scheduleDraft.name} onChange={(event) => setScheduleDraft((current) => ({ ...current, name: event.target.value }))} required /></label><label>Interval (minutes)<input type="number" min="1" value={scheduleDraft.interval_minutes} onChange={(event) => setScheduleDraft((current) => ({ ...current, interval_minutes: event.target.value }))} required /></label><label className="checkbox-label"><input type="checkbox" checked={scheduleDraft.enabled} onChange={(event) => setScheduleDraft((current) => ({ ...current, enabled: event.target.checked }))} /> Enabled</label><div className="project-form-actions"><button className="button primary compact" type="submit">Save schedule</button><button className="button secondary compact" type="button" onClick={() => setEditingScheduleId("")}>Cancel</button></div></form>}
           {schedules.length ? <div className="schedule-list">{schedules.map((schedule) => <article className="schedule-card" key={schedule.id}><div><strong>{schedule.name}</strong><p>{schedule.request?.suite_id ? `Suite ${suites.find((suite) => suite.id === schedule.request.suite_id)?.name || schedule.request.suite_id}` : "All configured scenarios"} · every {Math.round(schedule.interval_seconds / 60)} minutes</p></div><div className="schedule-meta"><span className={`result ${schedule.enabled ? "pass" : "fail"}`}>{schedule.enabled ? "Enabled" : "Paused"}</span><small>Next {new Date(schedule.next_run_at * 1000).toLocaleString()}</small></div><div className="schedule-actions"><button className="button secondary compact" onClick={() => triggerSchedule(schedule.id)}>Run now</button><button className="row-action" onClick={() => deleteSchedule(schedule.id)}>Delete</button></div>{schedule.last_error && <div className="adapter-error">{schedule.last_error}</div>}</article>)}</div> : <div className="empty-state"><span>◷</span><div><strong>No schedules yet</strong><p>Create an hourly schedule from the current suite and run options.</p></div></div>}
         </section>
 
