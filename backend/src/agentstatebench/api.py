@@ -156,6 +156,10 @@ class ApiState:
         with self.lock:
             return self.jobs.get(job_id)
 
+    def list_jobs(self, limit: int) -> list[RunJob]:
+        with self.lock:
+            return list(reversed(list(self.jobs.values())))[:limit]
+
     def cancel_job(self, job_id: str) -> RunJob | None:
         with self.lock:
             job = self.jobs.get(job_id)
@@ -533,6 +537,11 @@ def create_app(
         if job is None:
             raise HTTPException(status_code=404, detail=f"Unknown run job: {job_id}")
         return job.to_dict()
+
+    @app.get("/api/runs/jobs")
+    def list_run_jobs(limit: int = Query(default=20, ge=1, le=100)) -> dict[str, Any]:
+        jobs = state.list_jobs(limit)
+        return {"count": len(jobs), "jobs": [job.to_dict() for job in jobs]}
 
     @app.get("/api/runs")
     def list_runs(limit: int = Query(default=10, ge=1, le=100)) -> dict[str, Any]:

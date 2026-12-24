@@ -137,6 +137,17 @@ def test_run_job_can_be_cancelled() -> None:
     assert response.json()["status"] in {"cancelled", "completed", "running"}
 
 
+def test_run_jobs_can_be_listed() -> None:
+    client = TestClient(create_app("examples/local-benchmark.json"))
+    job = client.post("/api/runs/jobs", json={"scenario_ids": ["memory-recall"]}).json()
+
+    response = client.get("/api/runs/jobs")
+
+    assert response.status_code == 200
+    assert response.json()["count"] >= 1
+    assert response.json()["jobs"][0]["job_id"] == job["job_id"]
+
+
 def test_scenarios_support_category_filters() -> None:
     client = TestClient(create_app("examples/local-benchmark.json"))
 
