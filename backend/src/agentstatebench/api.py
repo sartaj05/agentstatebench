@@ -75,6 +75,113 @@ class ScenarioConfigRequest(BaseModel):
     enabled: bool | None = None
 
 
+class HealthResponse(BaseModel):
+    status: str
+    service: str
+    version: str
+    config_path: str
+    latest_run_id: str | None = None
+    uptime_seconds: float
+    active_jobs: int
+    job_count: int
+    job_retention: int
+    report_count: int
+    history_enabled: bool
+
+
+class WorkspaceResponse(BaseModel):
+    name: str
+    project: str | None = None
+    config_path: str | None = None
+    scenario_count: int | None = None
+
+
+class ConfigResponse(BaseModel):
+    path: str
+    project: str
+    schema_version: str
+    migration_components: list[str]
+    source_type: str
+    target_type: str
+    scenario_count: int
+
+
+class AdapterHealthResponse(BaseModel):
+    status: str
+    config_path: str
+    registered_adapters: list[str]
+    adapters: dict[str, dict[str, Any]]
+
+
+class ScenarioResponse(BaseModel):
+    id: str
+    category: str
+    description: str | None = None
+    tags: list[str]
+    enabled: bool | None = None
+
+
+class ScenarioConfigListResponse(BaseModel):
+    scenarios: list[ScenarioResponse]
+
+
+class ScenarioListResponse(BaseModel):
+    project: str
+    count: int
+    scenarios: list[ScenarioResponse]
+
+
+class RunJobResponse(BaseModel):
+    job_id: str
+    status: str
+    progress: int
+    current_scenario: str | None = None
+    run_id: str | None = None
+    report: dict[str, Any] | None = None
+    error: str | None = None
+
+
+class RunJobListResponse(BaseModel):
+    count: int
+    total: int
+    limit: int
+    offset: int
+    has_more: bool
+    jobs: list[RunJobResponse]
+
+
+class RunSummaryResponse(BaseModel):
+    run_id: str
+    project: str
+    status: str
+    started_at: str
+    finished_at: str
+    duration_ms: float
+    summary: dict[str, int]
+    pass_rate: float
+    source_p95_latency_ms: float
+    target_p95_latency_ms: float
+
+
+class RunListResponse(BaseModel):
+    count: int
+    total: int
+    limit: int
+    offset: int
+    has_more: bool
+    runs: list[RunSummaryResponse]
+
+
+class HistoryResponse(BaseModel):
+    count: int
+    total: int
+    limit: int
+    offset: int
+    has_more: bool
+    entries: list[RunSummaryResponse]
+    trends: dict[str, Any]
+
+
 @dataclass
 class RunJob:
     """State for one background benchmark run."""
@@ -380,8 +487,8 @@ def create_app(
         allow_headers=["*"],
     )
 
-    @app.get("/api/health")
-    def health() -> dict[str, Any]:
+    @app.get("/api/health", response_model=HealthResponse)
+    def health() -> HealthResponse:
         latest = state.latest()
         with state.lock:
             active_jobs = sum(job.status in {"queued", "running"} for job in state.jobs.values())
@@ -400,8 +507,8 @@ def create_app(
             "history_enabled": state.history_dir is not None,
         }
 
-    @app.get("/api/workspace")
-    def workspace() -> dict[str, Any]:
+    @app.get("/api/workspace", response_model=WorkspaceResponse)
+    def workspace() -> WorkspaceResponse:
         _, benchmark_config = _load_requested_config(None, state)
         return {
             "name": state.workspace_name or benchmark_config.project,
@@ -410,14 +517,18 @@ def create_app(
             "scenario_count": len(benchmark_config.scenarios),
         }
 
-    @app.put("/api/workspace")
-    def update_workspace(request: WorkspaceRequest) -> dict[str, Any]:
+    @app.put(
+        "/api/workspace",
+        response_model=WorkspaceResponse,
+        response_model_exclude_none=True,
+    )
+    def update_workspace(request: WorkspaceRequest) -> WorkspaceResponse:
         state.workspace_name = request.name.strip()
         state.save_settings()
         return {"name": state.workspace_name}
 
-    @app.get("/api/config")
-    def config() -> dict[str, Any]:
+    @app.get("/api/config", response_model=ConfigResponse)
+    def config() -> ConfigResponse:
         path, benchmark_config = _load_requested_config(None, state)
         return {
             "path": str(path),
@@ -429,8 +540,8 @@ def create_app(
             "scenario_count": len(benchmark_config.scenarios),
         }
 
-    @app.get("/api/adapters/health")
-    def adapter_health() -> dict[str, Any]:
+    @app.get("/api/adapters/health", response_model=AdapterHealthResponse)
+    def adapter_health() -> AdapterHealthResponse:
         path, benchmark_config = _load_requested_config(None, state)
         adapters: dict[str, Any] = {}
         overall_healthy = True
@@ -468,8 +579,8 @@ def create_app(
             "adapters": adapters,
         }
 
-    @app.get("/api/scenario-config")
-    def scenario_config() -> dict[str, Any]:
+    @app.get("/api/scenario-config", response_model=ScenarioConfigListResponse)
+    def scenario_config() -> ScenarioConfigListResponse:
         _, benchmark_config = _load_requested_config(None, state)
         configured = []
         for scenario in benchmark_config.scenarios:
@@ -481,7 +592,7 @@ def create_app(
             configured.append(item)
         return {"scenarios": configured}
 
-    @app.put("/api/scenario-config/{scenario_id}")
+    @app.put("/api/scenario-config/{scenario_id}", response_model=ScenarioResponse)
     def update_scenario_config(
         scenario_id: str,
         request: ScenarioConfigRequest,
@@ -511,7 +622,7 @@ def create_app(
         result["enabled"] = state.scenario_overrides[scenario_id]["enabled"]
         return result
 
-    @app.get("/api/scenarios")
+    @app.get("/api/scenarios", response_model=ScenarioListResponse)
     def scenarios(
         category: str | None = None,
         tags: list[str] | None = Query(default=None),
@@ -542,7 +653,7 @@ def create_app(
         state.remember(report_data)
         return report_data
 
-    @app.post("/api/runs/jobs", status_code=202)
+    @app.post("/api/runs/jobs", status_code=202, response_model=RunJobResponse)
     def start_run_job(request: RunRequest) -> dict[str, Any]:
         path, benchmark_config, selected = _prepare_run(request, state)
         job = RunJob(job_id=uuid4().hex)
@@ -595,18 +706,18 @@ def create_app(
         Thread(target=worker, name=f"agentstatebench-{job.job_id[:8]}", daemon=True).start()
         return job.to_dict()
 
-    @app.post("/api/runs/jobs/{job_id}/cancel")
-    def cancel_run_job(job_id: str) -> dict[str, Any]:
+    @app.post("/api/runs/jobs/{job_id}/cancel", response_model=RunJobResponse)
+    def cancel_run_job(job_id: str) -> RunJobResponse:
         job = state.cancel_job(job_id)
         if job is None:
             raise HTTPException(status_code=404, detail=f"Unknown run job: {job_id}")
         return job.to_dict()
 
-    @app.get("/api/runs/jobs")
+    @app.get("/api/runs/jobs", response_model=RunJobListResponse)
     def list_run_jobs(
         limit: int = Query(default=20, ge=1, le=100),
         offset: int = Query(default=0, ge=0),
-    ) -> dict[str, Any]:
+    ) -> RunJobListResponse:
         jobs = state.list_jobs(limit + offset)[offset:]
         with state.lock:
             total = len(state.jobs)
@@ -619,11 +730,11 @@ def create_app(
             "jobs": [job.to_dict() for job in jobs],
         }
 
-    @app.get("/api/runs")
+    @app.get("/api/runs", response_model=RunListResponse)
     def list_runs(
         limit: int = Query(default=10, ge=1, le=100),
         offset: int = Query(default=0, ge=0),
-    ) -> dict[str, Any]:
+    ) -> RunListResponse:
         reports = state.list_reports(limit + offset)[offset:]
         with state.lock:
             total = len(state.report_order)
@@ -636,11 +747,11 @@ def create_app(
             "runs": [_run_summary(report) for report in reports],
         }
 
-    @app.get("/api/history")
+    @app.get("/api/history", response_model=HistoryResponse)
     def history(
         limit: int = Query(default=20, ge=1, le=100),
         offset: int = Query(default=0, ge=0),
-    ) -> dict[str, Any]:
+    ) -> HistoryResponse:
         known_reports = {report["run_id"]: report for report in state.archived_reports()}
         known_reports.update({report["run_id"]: report for report in state.list_reports(100)})
         all_reports = sorted(
@@ -717,8 +828,8 @@ def create_app(
             headers={"Content-Disposition": f'attachment; filename="{run_id}.csv"'},
         )
 
-    @app.get("/api/runs/jobs/{job_id}")
-    def get_run_job(job_id: str) -> dict[str, Any]:
+    @app.get("/api/runs/jobs/{job_id}", response_model=RunJobResponse)
+    def get_run_job(job_id: str) -> RunJobResponse:
         job = state.get_job(job_id)
         if job is None:
             raise HTTPException(status_code=404, detail=f"Unknown run job: {job_id}")

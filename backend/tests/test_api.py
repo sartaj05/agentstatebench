@@ -21,6 +21,18 @@ def test_health_reports_service_metadata() -> None:
     assert response.json()["job_retention"] == 100
 
 
+def test_openapi_exposes_typed_core_response_models() -> None:
+    client = TestClient(create_app("examples/local-benchmark.json"))
+
+    schema = client.get("/openapi.json").json()
+    definitions = schema["components"]["schemas"]
+
+    assert "HealthResponse" in definitions
+    assert "RunJobResponse" in definitions
+    assert "RunListResponse" in definitions
+    assert schema["paths"]["/api/runs/jobs"]["get"]["responses"]["200"]["content"]
+
+
 def test_config_and_scenarios_expose_active_benchmark() -> None:
     client = TestClient(create_app("examples/local-benchmark.json"))
 
