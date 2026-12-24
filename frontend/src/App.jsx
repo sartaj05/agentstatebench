@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Component, useEffect, useMemo, useRef, useState } from "react";
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "";
 const API_DOCS_URL = `${API_BASE_URL || "http://127.0.0.1:8000"}/docs`;
@@ -78,6 +78,23 @@ function explainFailure(comparison) {
     reason: "The source and target observations differ for this scenario.",
     nextCheck: "Compare output, memory, permissions, and tool-call expectations.",
   };
+}
+
+class AppErrorBoundary extends Component {
+  state = { hasError: false, error: null };
+
+  static getDerivedStateFromError(error) {
+    return { hasError: true, error };
+  }
+
+  componentDidCatch(error, errorInfo) {
+    console.error("AgentStateBench UI crashed", error, errorInfo);
+  }
+
+  render() {
+    if (!this.state.hasError) return this.props.children;
+    return <main className="error-boundary"><div className="error-boundary-card"><p className="eyebrow">AgentStateBench UI</p><h1>Dashboard could not render</h1><p>{this.state.error?.message || "An unexpected interface error occurred."}</p><button className="button primary" onClick={() => window.location.reload()}>Reload dashboard</button></div></main>;
+  }
 }
 
 function App() {
@@ -745,4 +762,6 @@ function App() {
   );
 }
 
-export default App;
+export default function AppWithErrorBoundary() {
+  return <AppErrorBoundary><App /></AppErrorBoundary>;
+}
