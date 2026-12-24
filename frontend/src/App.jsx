@@ -138,6 +138,8 @@ function App() {
   const [selectedProfileId, setSelectedProfileId] = useState("");
   const [suites, setSuites] = useState([]);
   const [runSuite, setRunSuite] = useState("");
+  const [editingSuiteId, setEditingSuiteId] = useState("");
+  const [suiteDraft, setSuiteDraft] = useState({ name: "", description: "", scenario_ids: [] });
   const [schedules, setSchedules] = useState([]);
   const [configDraft, setConfigDraft] = useState("");
   const [configValidation, setConfigValidation] = useState(null);
@@ -488,6 +490,35 @@ function App() {
       showNotice("Scenario suite deleted");
     } catch (suiteError) {
       setError(`Could not delete suite: ${suiteError.message}`);
+    }
+  }
+
+  function startSuiteEdit(suite) {
+    setEditingSuiteId(suite.id);
+    setSuiteDraft({ name: suite.name, description: suite.description || "", scenario_ids: [...suite.scenario_ids] });
+  }
+
+  function toggleSuiteScenario(scenarioId) {
+    setSuiteDraft((current) => ({
+      ...current,
+      scenario_ids: current.scenario_ids.includes(scenarioId)
+        ? current.scenario_ids.filter((item) => item !== scenarioId)
+        : [...current.scenario_ids, scenarioId],
+    }));
+  }
+
+  async function saveSuiteEdit(event) {
+    event.preventDefault();
+    if (!editingSuiteId || !suiteDraft.name.trim() || !suiteDraft.scenario_ids.length) return;
+    try {
+      const response = await apiFetch(`${API_BASE_URL}/api/suites/${editingSuiteId}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: suiteDraft.name.trim(), description: suiteDraft.description.trim(), scenario_ids: suiteDraft.scenario_ids }) });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.detail || "Suite update failed");
+      setSuites((current) => current.map((suite) => suite.id === payload.id ? payload : suite));
+      setEditingSuiteId("");
+      showNotice("Scenario suite updated");
+    } catch (suiteError) {
+      setError(`Could not update suite: ${suiteError.message}`);
     }
   }
 
@@ -1180,7 +1211,8 @@ function App() {
         </section>
 
         <section id="suites" className="panel suites-panel">
-          <div className="panel-heading"><div><p className="eyebrow">Reusable groups</p><h3>Scenario suites</h3></div><button className="button primary compact" onClick={createSuite}>Create from current report</button></div>
+          <div className="panel-heading"><div><p className="eyebrow">Reusable groups</p><h3>Scenario suites</h3></div><div className="suite-heading-actions"><button className="button secondary compact" onClick={() => { const suite = suites.find((item) => item.id === runSuite); if (suite) startSuiteEdit(suite); }} disabled={!runSuite}>Edit selected</button><button className="button primary compact" onClick={createSuite}>Create from current report</button></div></div>
+          {editingSuiteId && <form className="suite-form" onSubmit={saveSuiteEdit}><label>Name<input value={suiteDraft.name} onChange={(event) => setSuiteDraft((current) => ({ ...current, name: event.target.value }))} required /></label><label>Description<input value={suiteDraft.description} onChange={(event) => setSuiteDraft((current) => ({ ...current, description: event.target.value }))} /></label><fieldset><legend>Scenarios</legend><div className="suite-scenario-picker">{scenarioConfig.map((scenario) => <label key={scenario.id}><input type="checkbox" checked={suiteDraft.scenario_ids.includes(scenario.id)} onChange={() => toggleSuiteScenario(scenario.id)} /> {scenario.id}</label>)}</div></fieldset><div className="project-form-actions"><button className="button primary compact" type="submit">Save suite</button><button className="button secondary compact" type="button" onClick={() => setEditingSuiteId("")}>Cancel</button></div></form>}
           {suites.length ? <div className="suite-grid">{suites.map((suite) => <article className={`suite-card ${runSuite === suite.id ? "selected-suite" : ""}`} key={suite.id}><div className="suite-card-heading"><strong>{suite.name}</strong><span>{suite.scenario_count} scenarios</span></div><p>{suite.description || "Reusable scenario group"}</p><div className="suite-categories">{suite.categories.map((category) => <span className="category-pill" key={category}>{category}</span>)}</div><div className="suite-actions"><button className="button secondary compact" onClick={() => { setRunSuite(suite.id); showNotice(`Suite selected: ${suite.name}`); }}>Use for next run</button><button className="row-action" onClick={() => deleteSuite(suite.id)}>Delete</button></div></article>)}</div> : <div className="empty-state"><span>+</span><div><strong>No suites yet</strong><p>Create a reusable group from the scenarios in the current report.</p></div></div>}
         </section>
 
