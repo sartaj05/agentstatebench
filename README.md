@@ -312,6 +312,10 @@ docker compose up --build
 
 Open `http://localhost:3000` for the dashboard and `http://localhost:8000/docs` for the API.
 
+Docker Compose stores job databases, reports, history, and workspace settings in the
+named `agentstatebench-data` volume so they survive container recreation. Remove that
+volume explicitly when a clean data reset is intended.
+
 The production workflow builds both deployable artifacts on `v*` tags or manual dispatch.
 It publishes the backend distribution and frontend bundle as GitHub Actions artifacts.
 See [the 0.1.2 release checklist](docs/release-0.1.2.md) for local and deployment verification.

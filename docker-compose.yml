@@ -5,6 +5,13 @@ services:
       dockerfile: backend/Dockerfile
     ports:
       - "8000:8000"
+    environment:
+      AGENTSTATEBENCH_JOB_DB: /app/backend/reports/agentstatebench-jobs.sqlite3
+      AGENTSTATEBENCH_REPORT_DB: /app/backend/reports/agentstatebench-reports.sqlite3
+      AGENTSTATEBENCH_HISTORY_DIR: /app/backend/reports/history
+      AGENTSTATEBENCH_SETTINGS_PATH: /app/backend/reports/workspace-settings.json
+    volumes:
+      - agentstatebench-data:/app/backend/reports
 
   frontend:
     build:
@@ -14,3 +21,6 @@ services:
       - backend
     ports:
       - "3000:80"
+
+volumes:
+  agentstatebench-data:
