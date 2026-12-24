@@ -20,8 +20,8 @@ The current implementation also includes Markdown, CSV, JSON Lines, JUnit, basel
 history, quality-gate, state export/import, redaction, retry, scenario isolation, and
 report-validation workflows.
 
-The current release preparation target is `0.1.1`; see
-[`docs/release-0.1.1.md`](docs/release-0.1.1.md) for the publication checklist.
+The current release preparation target is `0.1.2`; see
+[`docs/release-0.1.2.md`](docs/release-0.1.2.md) for the publication checklist.
 
 The built-in OpenAI-compatible adapter and a SQLite-backed agent example are available.
 The shipped `backend/examples/security-benchmark.json` adds permission-escalation and forbidden-tool

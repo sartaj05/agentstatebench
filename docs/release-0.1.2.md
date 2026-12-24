@@ -18,3 +18,4 @@
 - [ ] Run `docker compose up --build` in an environment with Docker installed.
 - [ ] Confirm the production workflow artifacts from `.github/workflows/production.yml`.
 - [ ] Review dependency audit output before publishing.
+- [ ] Create a Git tag `v0.1.2` and publish the release after all checks pass.
