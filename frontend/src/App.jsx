@@ -4,10 +4,20 @@ const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "";
 const API_KEY = import.meta.env.VITE_API_KEY || "";
 const API_DOCS_URL = `${API_BASE_URL || "http://127.0.0.1:8000"}/docs`;
 
-function apiFetch(input, options = {}) {
+export function apiFetch(input, options = {}) {
   const headers = new Headers(options.headers || {});
   if (API_KEY) headers.set("X-API-Key", API_KEY);
   return fetch(input, { ...options, headers });
+}
+
+export function buildRunRequest({ suiteId = "", preset = "all", repeat = 1, dryRunMigration = false, failFast = false } = {}) {
+  return {
+    suite_id: suiteId || null,
+    category: preset === "all" ? null : preset,
+    repeat: Number(repeat),
+    dry_run_migration: Boolean(dryRunMigration),
+    fail_fast: Boolean(failFast),
+  };
 }
 
 const demoReport = {
@@ -1115,7 +1125,7 @@ function App() {
       const response = await apiFetch(`${API_BASE_URL}/api/runs/jobs`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ suite_id: runSuite || null, category: runPreset === "all" ? null : runPreset, repeat: Number(runOptions.repeat), dry_run_migration: runOptions.dryRunMigration, fail_fast: runOptions.failFast }),
+        body: JSON.stringify(buildRunRequest({ suiteId: runSuite, preset: runPreset, repeat: runOptions.repeat, dryRunMigration: runOptions.dryRunMigration, failFast: runOptions.failFast })),
       });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) {
@@ -1274,7 +1284,7 @@ function App() {
             <label>Status<select value={scenarioStatus} onChange={(event) => setScenarioStatus(event.target.value)}><option value="all">All statuses</option><option value="passed">Passed</option><option value="failed">Failed</option></select></label>
             <button className="button secondary compact" onClick={() => { setScenarioQuery(""); setScenarioCategory("all"); setScenarioStatus("all"); }}>Reset</button>
           </div>
-          <div className="table-wrap" onClick={() => setIsDetailOpen(true)}><table><thead><tr><th>Scenario</th><th>Category</th><th>Status</th><th>Issues</th><th /></tr></thead><tbody>
+          <div className="table-wrap" onClick={() => setIsDetailOpen(true)}><table><thead><tr><th>Scenario</th><th>Category</th><th>Status</th><th>Issues</th><th>Actions</th></tr></thead><tbody>
             {(report.comparisons || []).map((comparison) => <tr className={selectedId === comparison.scenario_id ? "selected-row" : ""} key={`${comparison.scenario_id}-${comparison.iteration || 1}`} onClick={() => setSelectedId(comparison.scenario_id)}><td><strong>{comparison.scenario_id}</strong></td><td><span className="category-pill">{comparison.category}</span></td><td><span className={`result ${comparison.passed ? "pass" : "fail"}`}>{comparison.passed ? "Passed" : "Failed"}</span></td><td>{comparison.issues?.length || 0}</td><td><button className="row-action" onClick={(event) => { event.stopPropagation(); setSelectedId(comparison.scenario_id); }}>View →</button></td></tr>)}
             {!filteredComparisons.length && <tr><td colSpan="5"><div className="empty-table">No scenarios match these filters.</div></td></tr>}
           </tbody></table></div>
