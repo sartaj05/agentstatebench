@@ -12,7 +12,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from threading import Lock
+from threading import Event, Lock, Thread
 from typing import Any
 from uuid import uuid4
 
@@ -144,6 +144,32 @@ class ScenarioSuiteResponse(BaseModel):
 
 class ScenarioSuiteListResponse(BaseModel):
     suites: list[ScenarioSuiteResponse]
+
+
+class ScheduleRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+    request: RunRequest
+    interval_seconds: int = Field(default=3600, ge=60, le=31_536_000)
+    enabled: bool = True
+    next_run_at: float | None = None
+
+
+class ScheduleResponse(BaseModel):
+    id: str
+    name: str
+    request: RunRequest
+    interval_seconds: int
+    enabled: bool
+    next_run_at: float
+    last_triggered_at: float | None = None
+    last_job_id: str | None = None
+    last_error: str | None = None
+    created_at: float
+    updated_at: float
+
+
+class ScheduleListResponse(BaseModel):
+    schedules: list[ScheduleResponse]
 
 
 class HealthResponse(BaseModel):
@@ -331,6 +357,7 @@ class ApiState:
     active_project_id: str = "default"
     profiles: dict[str, dict[str, Any]] = field(default_factory=dict)
     suites: dict[str, dict[str, Any]] = field(default_factory=dict)
+    schedules: dict[str, dict[str, Any]] = field(default_factory=dict)
     history_dir: Path | None = None
     settings_path: Path | None = None
     scenario_overrides: dict[str, dict[str, Any]] = field(default_factory=dict)
@@ -513,6 +540,11 @@ class ApiState:
             self.suites = {
                 str(key): value for key, value in suites.items() if isinstance(value, dict)
             }
+        schedules = data.get("schedules")
+        if isinstance(schedules, dict):
+            self.schedules = {
+                str(key): value for key, value in schedules.items() if isinstance(value, dict)
+            }
         overrides = data.get("scenario_overrides")
         if isinstance(overrides, dict):
             self.scenario_overrides = {
@@ -529,6 +561,7 @@ class ApiState:
             "active_project_id": self.active_project_id,
             "profiles": self.profiles,
             "suites": self.suites,
+            "schedules": self.schedules,
             "scenario_overrides": self.scenario_overrides,
         }
         self.settings_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
@@ -612,6 +645,22 @@ def _validate_suite_scenarios(requested_ids: list[str], scenarios: tuple[Any, ..
     if not unique_ids:
         raise HTTPException(status_code=400, detail="A suite must contain at least one scenario")
     return unique_ids
+
+
+def _schedule_data(schedule: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "id": str(schedule["id"]),
+        "name": str(schedule.get("name", schedule["id"])),
+        "request": dict(schedule.get("request", {})),
+        "interval_seconds": int(schedule.get("interval_seconds", 3600)),
+        "enabled": bool(schedule.get("enabled", True)),
+        "next_run_at": float(schedule.get("next_run_at", time.time())),
+        "last_triggered_at": schedule.get("last_triggered_at"),
+        "last_job_id": schedule.get("last_job_id"),
+        "last_error": schedule.get("last_error"),
+        "created_at": float(schedule.get("created_at", 0)),
+        "updated_at": float(schedule.get("updated_at", 0)),
+    }
 
 
 def _effective_scenarios(benchmark_config, state: ApiState):
@@ -1326,6 +1375,91 @@ def create_app(
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         return start_run_job(request)
 
+    @app.get("/api/schedules", response_model=ScheduleListResponse)
+    def list_schedules() -> ScheduleListResponse:
+        return {"schedules": [_schedule_data(item) for item in state.schedules.values()]}
+
+    @app.post("/api/schedules", response_model=ScheduleResponse, status_code=201)
+    def create_schedule(request: ScheduleRequest) -> dict[str, Any]:
+        _prepare_run(request.request, state)
+        now = time.time()
+        schedule = {
+            "id": f"schedule-{uuid4().hex[:10]}",
+            "name": request.name.strip(),
+            "request": request.request.model_dump(),
+            "interval_seconds": request.interval_seconds,
+            "enabled": request.enabled,
+            "next_run_at": request.next_run_at or now + request.interval_seconds,
+            "last_triggered_at": None,
+            "last_job_id": None,
+            "last_error": None,
+            "created_at": now,
+            "updated_at": now,
+        }
+        state.schedules[schedule["id"]] = schedule
+        state.save_settings()
+        return _schedule_data(schedule)
+
+    @app.put("/api/schedules/{schedule_id}", response_model=ScheduleResponse)
+    def update_schedule(schedule_id: str, request: ScheduleRequest) -> dict[str, Any]:
+        schedule = state.schedules.get(schedule_id)
+        if schedule is None:
+            raise HTTPException(status_code=404, detail=f"Unknown schedule id: {schedule_id}")
+        _prepare_run(request.request, state)
+        schedule.update(
+            {
+                "name": request.name.strip(),
+                "request": request.request.model_dump(),
+                "interval_seconds": request.interval_seconds,
+                "enabled": request.enabled,
+                "next_run_at": request.next_run_at
+                if request.next_run_at is not None
+                else schedule.get("next_run_at", time.time()),
+                "updated_at": time.time(),
+                "last_error": None,
+            }
+        )
+        state.save_settings()
+        return _schedule_data(schedule)
+
+    @app.post(
+        "/api/schedules/{schedule_id}/trigger",
+        status_code=202,
+        response_model=RunJobResponse,
+    )
+    def trigger_schedule(schedule_id: str) -> dict[str, Any]:
+        schedule = state.schedules.get(schedule_id)
+        if schedule is None:
+            raise HTTPException(status_code=404, detail=f"Unknown schedule id: {schedule_id}")
+        try:
+            request = RunRequest.model_validate(schedule["request"])
+            job = start_run_job(request)
+        except (HTTPException, ValueError) as exc:
+            schedule["last_error"] = str(exc.detail if isinstance(exc, HTTPException) else exc)
+            schedule["updated_at"] = time.time()
+            state.save_settings()
+            raise
+        now = time.time()
+        schedule.update(
+            {
+                "last_triggered_at": now,
+                "last_job_id": job["job_id"],
+                "last_error": None,
+                "next_run_at": now + schedule["interval_seconds"],
+                "updated_at": now,
+            }
+        )
+        state.save_settings()
+        return job
+
+    @app.delete("/api/schedules/{schedule_id}", status_code=204)
+    def delete_schedule(schedule_id: str) -> Response:
+        if schedule_id not in state.schedules:
+            raise HTTPException(status_code=404, detail=f"Unknown schedule id: {schedule_id}")
+        del state.schedules[schedule_id]
+        state.save_settings()
+        return Response(status_code=204)
+
     @app.post("/api/runs/jobs/{job_id}/cancel", response_model=RunJobResponse)
     def cancel_run_job(job_id: str) -> RunJobResponse:
         job = state.cancel_job(job_id)
@@ -1515,6 +1649,46 @@ def create_app(
             "removed_from_history": removed_from_history,
             "purged": purge,
         }
+
+    schedule_stop = Event()
+
+    def schedule_loop() -> None:
+        while not schedule_stop.wait(1.0):
+            now = time.time()
+            for schedule in list(state.schedules.values()):
+                if not schedule.get("enabled", True) or schedule.get("next_run_at", now + 1) > now:
+                    continue
+                try:
+                    request = RunRequest.model_validate(schedule["request"])
+                    job = start_run_job(request)
+                    schedule.update(
+                        {
+                            "last_triggered_at": now,
+                            "last_job_id": job["job_id"],
+                            "last_error": None,
+                            "next_run_at": now + schedule["interval_seconds"],
+                            "updated_at": now,
+                        }
+                    )
+                except Exception as exc:  # pragma: no cover - scheduler failures are persisted
+                    schedule.update(
+                        {
+                            "last_error": f"{type(exc).__name__}: {exc}",
+                            "next_run_at": now + schedule.get("interval_seconds", 3600),
+                            "updated_at": now,
+                        }
+                    )
+                state.save_settings()
+
+    scheduler = Thread(
+        target=schedule_loop,
+        name="agentstatebench-scheduler",
+        daemon=True,
+    )
+    scheduler.start()
+    app.state.schedule_stop = schedule_stop
+    app.state.scheduler = scheduler
+    app.router.add_event_handler("shutdown", schedule_stop.set)
 
     return app
 

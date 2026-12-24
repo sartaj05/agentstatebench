@@ -136,6 +136,7 @@ function App() {
   const [selectedProfileId, setSelectedProfileId] = useState("");
   const [suites, setSuites] = useState([]);
   const [runSuite, setRunSuite] = useState("");
+  const [schedules, setSchedules] = useState([]);
   const [configDraft, setConfigDraft] = useState("");
   const [configValidation, setConfigValidation] = useState(null);
   const [theme, setTheme] = useState(() => localStorage.getItem("agentstatebench-theme") || "dark");
@@ -290,6 +291,17 @@ function App() {
     }
   }
 
+  async function loadSchedules() {
+    try {
+      const response = await apiFetch(`${API_BASE_URL}/api/schedules`);
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.detail || "Schedules request failed");
+      setSchedules(payload.schedules || []);
+    } catch {
+      setSchedules([]);
+    }
+  }
+
   async function loadConfigDraft() {
     try {
       const response = await apiFetch(`${API_BASE_URL}/api/config/raw`);
@@ -373,6 +385,46 @@ function App() {
       showNotice("Scenario suite deleted");
     } catch (suiteError) {
       setError(`Could not delete suite: ${suiteError.message}`);
+    }
+  }
+
+  async function createSchedule() {
+    const name = window.prompt("Schedule name");
+    if (!name?.trim()) return;
+    try {
+      const response = await apiFetch(`${API_BASE_URL}/api/schedules`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: name.trim(), interval_seconds: 3600, request: { suite_id: runSuite || null, category: runPreset === "all" ? null : runPreset, repeat: Number(runOptions.repeat), dry_run_migration: runOptions.dryRunMigration, fail_fast: runOptions.failFast } }) });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.detail || "Schedule creation failed");
+      setSchedules((current) => [...current, payload]);
+      showNotice("Hourly schedule created");
+    } catch (scheduleError) {
+      setError(`Could not create schedule: ${scheduleError.message}`);
+    }
+  }
+
+  async function triggerSchedule(scheduleId) {
+    try {
+      const response = await apiFetch(`${API_BASE_URL}/api/schedules/${scheduleId}/trigger`, { method: "POST" });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.detail || "Schedule trigger failed");
+      await loadSchedules();
+      showNotice(`Scheduled job queued: ${payload.job_id}`);
+    } catch (scheduleError) {
+      setError(`Could not trigger schedule: ${scheduleError.message}`);
+    }
+  }
+
+  async function deleteSchedule(scheduleId) {
+    try {
+      const response = await apiFetch(`${API_BASE_URL}/api/schedules/${scheduleId}`, { method: "DELETE" });
+      if (!response.ok) {
+        const payload = await response.json().catch(() => ({}));
+        throw new Error(payload.detail || "Schedule deletion failed");
+      }
+      setSchedules((current) => current.filter((schedule) => schedule.id !== scheduleId));
+      showNotice("Schedule deleted");
+    } catch (scheduleError) {
+      setError(`Could not delete schedule: ${scheduleError.message}`);
     }
   }
 
@@ -520,6 +572,7 @@ function App() {
       loadProjects(),
       loadProfiles(),
       loadSuites(),
+      loadSchedules(),
       loadConfigDraft(),
       loadScenarioConfig(),
     ]).finally(() => setIsBootstrapping(false));
@@ -857,7 +910,7 @@ function App() {
         <div className="workspace-control"><span className="eyebrow">Project</span><select value={workspace.project_id || "default"} onChange={selectProject} aria-label="Project"><option value="default">Default project</option>{projects.filter((project) => project.id !== "default").map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}</select><span className="eyebrow">Workspace</span><div><input value={workspaceDraft} onChange={(event) => setWorkspaceDraft(event.target.value)} aria-label="Workspace name" /><button className="button secondary compact" onClick={saveWorkspace}>Save</button></div><small>{workspace.project || "Local benchmark project"}</small></div>
         <button className="mobile-nav-toggle" onClick={() => setMobileNavOpen((current) => !current)} aria-expanded={mobileNavOpen}>Menu {mobileNavOpen ? "×" : "☰"}</button>
         <nav>
-          {[["Overview", "overview"], ["Scenarios", "scenarios"], ["Security", "security-overview"], ["Performance", "performance-overview"], ["Compare", "compare"], ["Quality gates", "quality-gates"], ["Scenario config", "scenario-config"], ["Suites", "suites"], ["Config editor", "config-editor"], ["Adapters", "adapter-health"], ["History", "history"]].map(([label, target]) => <a className={`nav-link ${activeSection === target ? "active" : ""}`} href={`#${target}`} onClick={() => { setActiveSection(target); setMobileNavOpen(false); }} key={target}>{label}</a>)}
+          {[["Overview", "overview"], ["Scenarios", "scenarios"], ["Security", "security-overview"], ["Performance", "performance-overview"], ["Compare", "compare"], ["Quality gates", "quality-gates"], ["Scenario config", "scenario-config"], ["Suites", "suites"], ["Schedules", "schedules"], ["Config editor", "config-editor"], ["Adapters", "adapter-health"], ["History", "history"]].map(([label, target]) => <a className={`nav-link ${activeSection === target ? "active" : ""}`} href={`#${target}`} onClick={() => { setActiveSection(target); setMobileNavOpen(false); }} key={target}>{label}</a>)}
         </nav>
         <div className="sidebar-note">
           <span className={`pulse-dot ${apiStatus?.status === "offline" ? "offline-dot" : ""}`} />
@@ -987,6 +1040,11 @@ function App() {
         <section id="suites" className="panel suites-panel">
           <div className="panel-heading"><div><p className="eyebrow">Reusable groups</p><h3>Scenario suites</h3></div><button className="button primary compact" onClick={createSuite}>Create from current report</button></div>
           {suites.length ? <div className="suite-grid">{suites.map((suite) => <article className={`suite-card ${runSuite === suite.id ? "selected-suite" : ""}`} key={suite.id}><div className="suite-card-heading"><strong>{suite.name}</strong><span>{suite.scenario_count} scenarios</span></div><p>{suite.description || "Reusable scenario group"}</p><div className="suite-categories">{suite.categories.map((category) => <span className="category-pill" key={category}>{category}</span>)}</div><div className="suite-actions"><button className="button secondary compact" onClick={() => { setRunSuite(suite.id); showNotice(`Suite selected: ${suite.name}`); }}>Use for next run</button><button className="row-action" onClick={() => deleteSuite(suite.id)}>Delete</button></div></article>)}</div> : <div className="empty-state"><span>+</span><div><strong>No suites yet</strong><p>Create a reusable group from the scenarios in the current report.</p></div></div>}
+        </section>
+
+        <section id="schedules" className="panel schedules-panel">
+          <div className="panel-heading"><div><p className="eyebrow">Automation</p><h3>Scheduled benchmark runs</h3></div><button className="button primary compact" onClick={createSchedule}>Create hourly schedule</button></div>
+          {schedules.length ? <div className="schedule-list">{schedules.map((schedule) => <article className="schedule-card" key={schedule.id}><div><strong>{schedule.name}</strong><p>{schedule.request?.suite_id ? `Suite ${suites.find((suite) => suite.id === schedule.request.suite_id)?.name || schedule.request.suite_id}` : "All configured scenarios"} · every {Math.round(schedule.interval_seconds / 60)} minutes</p></div><div className="schedule-meta"><span className={`result ${schedule.enabled ? "pass" : "fail"}`}>{schedule.enabled ? "Enabled" : "Paused"}</span><small>Next {new Date(schedule.next_run_at * 1000).toLocaleString()}</small></div><div className="schedule-actions"><button className="button secondary compact" onClick={() => triggerSchedule(schedule.id)}>Run now</button><button className="row-action" onClick={() => deleteSchedule(schedule.id)}>Delete</button></div>{schedule.last_error && <div className="adapter-error">{schedule.last_error}</div>}</article>)}</div> : <div className="empty-state"><span>◷</span><div><strong>No schedules yet</strong><p>Create an hourly schedule from the current suite and run options.</p></div></div>}
         </section>
 
         <section id="config-editor" className="panel config-editor-panel">

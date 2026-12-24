@@ -341,6 +341,57 @@ def test_scenario_suite_rejects_unknown_scenarios() -> None:
     assert "Unknown scenario" in response.json()["detail"]
 
 
+def test_schedules_persist_and_trigger_benchmark_jobs(tmp_path) -> None:
+    settings_path = tmp_path / "settings.json"
+    app = create_app("examples/local-benchmark.json")
+    app.state.agentstatebench.settings_path = settings_path
+    client = TestClient(app)
+
+    created = client.post(
+        "/api/schedules",
+        json={
+            "name": "Nightly memory check",
+            "interval_seconds": 3600,
+            "request": {"scenario_ids": ["memory-recall"]},
+        },
+    )
+
+    assert created.status_code == 201
+    schedule = created.json()
+    assert schedule["name"] == "Nightly memory check"
+    assert schedule["request"]["scenario_ids"] == ["memory-recall"]
+    assert schedule["next_run_at"] > time.time()
+    assert settings_path.exists()
+
+    triggered = client.post(f"/api/schedules/{schedule['id']}/trigger")
+    assert triggered.status_code == 202
+    assert triggered.json()["job_id"] == client.get("/api/schedules").json()["schedules"][0][
+        "last_job_id"
+    ]
+
+    restarted = create_app("examples/local-benchmark.json")
+    restarted.state.agentstatebench.settings_path = settings_path
+    restarted.state.agentstatebench.load_settings()
+    assert restarted.state.agentstatebench.schedules[schedule["id"]]["name"] == (
+        "Nightly memory check"
+    )
+
+    deleted = client.delete(f"/api/schedules/{schedule['id']}")
+    assert deleted.status_code == 204
+
+
+def test_schedule_rejects_invalid_run_request() -> None:
+    client = TestClient(create_app("examples/local-benchmark.json"))
+
+    response = client.post(
+        "/api/schedules",
+        json={"name": "Invalid", "request": {"scenario_ids": ["missing-scenario"]}},
+    )
+
+    assert response.status_code == 400
+    assert "Unknown scenario" in response.json()["detail"]
+
+
 def test_workspace_and_scenario_settings_survive_api_restart(tmp_path) -> None:
     settings_path = tmp_path / "settings.json"
     client = TestClient(create_app("examples/local-benchmark.json"))
