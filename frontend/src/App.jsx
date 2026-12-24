@@ -291,6 +291,27 @@ function App() {
     }
   }
 
+  function downloadComparison() {
+    if (!comparisonReports.left || !comparisonReports.right) {
+      setError("Compare two runs before exporting the comparison.");
+      return;
+    }
+    const payload = {
+      baseline_run_id: comparisonReports.left.run_id,
+      current_run_id: comparisonReports.right.run_id,
+      baseline: comparisonReports.left,
+      current: comparisonReports.right,
+      changed_scenarios: comparisonRows.filter((row) => row.left?.passed !== row.right?.passed).map((row) => ({
+        scenario_id: row.scenarioId,
+        baseline: row.left?.passed ?? null,
+        current: row.right?.passed ?? null,
+      })),
+    };
+    const leftId = slugify(comparisonReports.left.run_id).slice(0, 12);
+    const rightId = slugify(comparisonReports.right.run_id).slice(0, 12);
+    downloadBlob(JSON.stringify(payload, null, 2), `agentstatebench-compare-${leftId}-${rightId}.json`, "application/json");
+  }
+
   async function evaluateQualityGate() {
     setError("");
     try {
@@ -668,7 +689,7 @@ function App() {
         </section>
 
         <section id="compare" className="panel compare-panel">
-          <div className="panel-heading"><div><p className="eyebrow">Regression review</p><h3>Compare runs</h3></div><button className="button secondary compact" onClick={compareRuns} disabled={history.entries.length < 2}>Compare</button></div>
+          <div className="panel-heading"><div><p className="eyebrow">Regression review</p><h3>Compare runs</h3></div><div className="adapter-heading-actions"><button className="button secondary compact" onClick={compareRuns} disabled={history.entries.length < 2}>Compare</button><button className="button secondary compact" onClick={downloadComparison} disabled={!comparisonReports.left || !comparisonReports.right}>Export</button></div></div>
           <div className="compare-controls"><label>Baseline<select value={compareRunIds.left} onChange={(event) => setCompareRunIds((current) => ({ ...current, left: event.target.value }))}><option value="">Select run</option>{history.entries.map((entry) => <option key={`left-${entry.run_id}`} value={entry.run_id}>{entry.run_id.slice(0, 8)} · {entry.status}</option>)}</select></label><label>Current<select value={compareRunIds.right} onChange={(event) => setCompareRunIds((current) => ({ ...current, right: event.target.value }))}><option value="">Select run</option>{history.entries.map((entry) => <option key={`right-${entry.run_id}`} value={entry.run_id}>{entry.run_id.slice(0, 8)} · {entry.status}</option>)}</select></label></div>
           {comparisonReports.left && comparisonReports.right ? <><div className="compare-metrics"><div><span>Pass rate</span><strong>{formatNumber(comparisonReports.left.pass_rate * 100, "%")} → {formatNumber(comparisonReports.right.pass_rate * 100, "%")}</strong></div><div><span>Target p95</span><strong>{formatNumber(comparisonReports.left.metrics?.target_p95_latency_ms, "ms")} → {formatNumber(comparisonReports.right.metrics?.target_p95_latency_ms, "ms")}</strong></div><div><span>Changed scenarios</span><strong>{comparisonRows.filter((row) => row.left?.passed !== row.right?.passed).length}</strong></div></div><div className="compare-table"><div className="compare-table-heading"><span>Scenario</span><span>Baseline</span><span>Current</span></div>{comparisonRows.map((row) => <div className="compare-table-row" key={row.scenarioId}><strong>{row.scenarioId}</strong><span className={row.left?.passed ? "pass-text" : "fail-text"}>{row.left ? (row.left.passed ? "Passed" : "Failed") : "Missing"}</span><span className={row.right?.passed ? "pass-text" : "fail-text"}>{row.right ? (row.right.passed ? "Passed" : "Failed") : "Missing"}</span></div>)}</div></> : <div className="empty-state"><span>↔</span><div><strong>Select two runs</strong><p>Choose a baseline and current run, then compare their results.</p></div></div>}
         </section>
