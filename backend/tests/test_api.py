@@ -148,6 +148,21 @@ def test_run_jobs_can_be_listed() -> None:
     assert response.json()["jobs"][0]["job_id"] == job["job_id"]
 
 
+def test_scenario_can_be_disabled_from_future_runs() -> None:
+    client = TestClient(create_app("examples/local-benchmark.json"))
+
+    response = client.put(
+        "/api/scenario-config/memory-recall",
+        json={"enabled": False, "description": "Disabled for this session", "tags": []},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["enabled"] is False
+    configured = client.get("/api/scenario-config").json()["scenarios"]
+    assert next(item for item in configured if item["id"] == "memory-recall")["enabled"] is False
+    assert client.get("/api/scenarios").json()["count"] == 3
+
+
 def test_scenarios_support_category_filters() -> None:
     client = TestClient(create_app("examples/local-benchmark.json"))
 

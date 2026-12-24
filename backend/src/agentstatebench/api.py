@@ -71,6 +71,7 @@ class ScenarioConfigRequest(BaseModel):
 
     description: str | None = None
     tags: list[str] = Field(default_factory=list)
+    enabled: bool | None = None
 
 
 @dataclass
@@ -245,6 +246,7 @@ def _effective_scenarios(benchmark_config, state: ApiState):
             tags=tuple(state.scenario_overrides.get(scenario.id, {}).get("tags", scenario.tags)),
         )
         for scenario in benchmark_config.scenarios
+        if state.scenario_overrides.get(scenario.id, {}).get("enabled", True)
     )
 
 
@@ -426,8 +428,15 @@ def create_app(
     @app.get("/api/scenario-config")
     def scenario_config() -> dict[str, Any]:
         _, benchmark_config = _load_requested_config(None, state)
-        scenarios = _effective_scenarios(benchmark_config, state)
-        return {"scenarios": [_scenario_data(scenario) for scenario in scenarios]}
+        configured = []
+        for scenario in benchmark_config.scenarios:
+            item = _scenario_data(scenario)
+            override = state.scenario_overrides.get(scenario.id, {})
+            item["description"] = override.get("description", scenario.description)
+            item["tags"] = list(override.get("tags", scenario.tags))
+            item["enabled"] = override.get("enabled", True)
+            configured.append(item)
+        return {"scenarios": configured}
 
     @app.put("/api/scenario-config/{scenario_id}")
     def update_scenario_config(
@@ -437,15 +446,27 @@ def create_app(
         _, benchmark_config = _load_requested_config(None, state)
         if scenario_id not in {scenario.id for scenario in benchmark_config.scenarios}:
             raise HTTPException(status_code=404, detail=f"Unknown scenario id: {scenario_id}")
+        current_override = state.scenario_overrides.get(scenario_id, {})
         state.scenario_overrides[scenario_id] = {
             "description": request.description.strip() if request.description else None,
             "tags": sorted({tag.strip() for tag in request.tags if tag.strip()}),
+            "enabled": request.enabled
+            if request.enabled is not None
+            else current_override.get("enabled", True),
         }
         state.save_settings()
         scenario = next(
-            item for item in _effective_scenarios(benchmark_config, state) if item.id == scenario_id
+            item for item in benchmark_config.scenarios if item.id == scenario_id
         )
-        return _scenario_data(scenario)
+        override = state.scenario_overrides[scenario_id]
+        scenario = replace(
+            scenario,
+            description=override.get("description", scenario.description),
+            tags=tuple(override.get("tags", scenario.tags)),
+        )
+        result = _scenario_data(scenario)
+        result["enabled"] = state.scenario_overrides[scenario_id]["enabled"]
+        return result
 
     @app.get("/api/scenarios")
     def scenarios(

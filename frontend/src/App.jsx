@@ -91,7 +91,7 @@ function App() {
   const [apiStatus, setApiStatus] = useState(null);
   const [scenarioConfig, setScenarioConfig] = useState([]);
   const [editingScenario, setEditingScenario] = useState("");
-  const [scenarioDraft, setScenarioDraft] = useState({ description: "", tags: "" });
+  const [scenarioDraft, setScenarioDraft] = useState({ description: "", tags: "", enabled: true });
   const [workspace, setWorkspace] = useState({ name: "AgentStateBench local" });
   const [workspaceDraft, setWorkspaceDraft] = useState("");
   const [theme, setTheme] = useState(() => localStorage.getItem("agentstatebench-theme") || "dark");
@@ -224,7 +224,7 @@ function App() {
   async function saveScenarioConfig() {
     if (!editingScenario) return;
     try {
-      const response = await fetch(`${API_BASE_URL}/api/scenario-config/${editingScenario}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ description: scenarioDraft.description, tags: scenarioDraft.tags.split(",").map((tag) => tag.trim()).filter(Boolean) }) });
+      const response = await fetch(`${API_BASE_URL}/api/scenario-config/${editingScenario}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ description: scenarioDraft.description, tags: scenarioDraft.tags.split(",").map((tag) => tag.trim()).filter(Boolean), enabled: scenarioDraft.enabled }) });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload.detail || "Scenario configuration update failed");
       setScenarioConfig((current) => current.map((scenario) => scenario.id === payload.id ? payload : scenario));
@@ -309,7 +309,7 @@ function App() {
   useEffect(() => {
     const selectedConfig = scenarioConfig.find((scenario) => scenario.id === editingScenario);
     if (selectedConfig) {
-      setScenarioDraft({ description: selectedConfig.description || "", tags: (selectedConfig.tags || []).join(", ") });
+      setScenarioDraft({ description: selectedConfig.description || "", tags: (selectedConfig.tags || []).join(", "), enabled: selectedConfig.enabled !== false });
     }
   }, [editingScenario, scenarioConfig]);
 
@@ -622,7 +622,7 @@ function App() {
 
         <section id="scenario-config" className="panel scenario-config-panel">
           <div className="panel-heading"><div><p className="eyebrow">Scenario authoring</p><h3>Scenario configuration</h3></div><button className="button primary compact" onClick={saveScenarioConfig} disabled={!editingScenario}>Save</button></div>
-          <div className="scenario-config-controls"><label>Scenario<select value={editingScenario} onChange={(event) => { const value = event.target.value; const selectedConfig = scenarioConfig.find((scenario) => scenario.id === value); setEditingScenario(value); setScenarioDraft({ description: selectedConfig?.description || "", tags: (selectedConfig?.tags || []).join(", ") }); }}><option value="">Select scenario</option>{scenarioConfig.map((scenario) => <option key={scenario.id} value={scenario.id}>{scenario.id}</option>)}</select></label><label>Description<input value={scenarioDraft.description} onChange={(event) => setScenarioDraft((current) => ({ ...current, description: event.target.value }))} placeholder="What this scenario verifies" /></label><label>Tags<input value={scenarioDraft.tags} onChange={(event) => setScenarioDraft((current) => ({ ...current, tags: event.target.value }))} placeholder="smoke, memory" /></label></div>
+          <div className="scenario-config-controls"><label>Scenario<select value={editingScenario} onChange={(event) => { const value = event.target.value; const selectedConfig = scenarioConfig.find((scenario) => scenario.id === value); setEditingScenario(value); setScenarioDraft({ description: selectedConfig?.description || "", tags: (selectedConfig?.tags || []).join(", "), enabled: selectedConfig?.enabled !== false }); }}><option value="">Select scenario</option>{scenarioConfig.map((scenario) => <option key={scenario.id} value={scenario.id}>{scenario.id}{scenario.enabled === false ? " (disabled)" : ""}</option>)}</select></label><label>Description<input value={scenarioDraft.description} onChange={(event) => setScenarioDraft((current) => ({ ...current, description: event.target.value }))} placeholder="What this scenario verifies" /></label><label>Tags<input value={scenarioDraft.tags} onChange={(event) => setScenarioDraft((current) => ({ ...current, tags: event.target.value }))} placeholder="smoke, memory" /></label><label className="checkbox-label"><input type="checkbox" checked={scenarioDraft.enabled} onChange={(event) => setScenarioDraft((current) => ({ ...current, enabled: event.target.checked }))} /> Enabled for future runs</label></div>
           <p className="subtle">Changes apply to this API session and are used by future runs.</p>
         </section>
 
