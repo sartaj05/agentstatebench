@@ -34,6 +34,14 @@ export function formatNumber(value, suffix = "") {
   return `${Number.isInteger(number) ? number : number.toFixed(2)}${suffix}`;
 }
 
+function slugify(value) {
+  return String(value || "report").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "report";
+}
+
+function escapeHtml(value) {
+  return String(value ?? "").replace(/[&<>\"]/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" }[character]));
+}
+
 function TrendBars({ entries, valueKey, tone, formatValue }) {
   const values = entries.map((entry) => Number(entry[valueKey] ?? 0));
   const maximum = Math.max(...values, 1);
@@ -401,15 +409,34 @@ function App() {
     }
   }
 
+  function reportFileStem() {
+    return `agentstatebench-${slugify(rawReport.project)}-${slugify(rawReport.run_id || "latest")}`;
+  }
+
+  function downloadBlob(content, fileName, contentType) {
+    const blob = new Blob([content], { type: contentType });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = fileName;
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
   function downloadReport() {
-    const reportName = `${(rawReport.project || "agentstatebench-report").toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${rawReport.run_id || "latest"}.json`;
     const blob = new Blob([JSON.stringify(rawReport, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = reportName;
+    link.download = `${reportFileStem()}.json`;
     link.click();
     URL.revokeObjectURL(url);
+  }
+
+  function downloadHtml() {
+    const rows = (rawReport.comparisons || []).map((comparison) => `<tr><td>${escapeHtml(comparison.scenario_id)}</td><td>${escapeHtml(comparison.category)}</td><td class="${comparison.passed ? "pass" : "fail"}">${comparison.passed ? "Passed" : "Failed"}</td><td>${comparison.issues?.length || 0}</td></tr>`).join("");
+    const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(rawReport.project)} · ${escapeHtml(rawReport.run_id)}</title><style>body{background:#081322;color:#d3e3f6;font:14px Arial,sans-serif;margin:0;padding:32px}main{margin:auto;max-width:960px}h1{margin:0 0 8px}p{color:#8ba4c2}.cards{display:flex;flex-wrap:wrap;gap:12px;margin:24px 0}.card{background:#0d1f35;border:1px solid #24415f;border-radius:10px;min-width:140px;padding:16px}.card strong{display:block;font-size:24px;margin-top:8px}.pass{color:#63e6be}.fail{color:#ff899d}table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid #1c3048;padding:12px;text-align:left}th{color:#7892b0;font-size:11px;text-transform:uppercase}</style></head><body><main><p>AgentStateBench report</p><h1>${escapeHtml(rawReport.project)}</h1><p>Run ID: ${escapeHtml(rawReport.run_id || "latest")} · Status: <span class="${status}">${escapeHtml(rawReport.status || "unknown")}</span></p><div class="cards"><div class="card">Pass rate<strong class="${status === "passed" ? "pass" : "fail"}">${formatNumber((rawReport.pass_rate ?? 0) * 100, "%")}</strong></div><div class="card">Scenarios<strong>${rawReport.summary?.total ?? 0}</strong></div><div class="card">Passed<strong class="pass">${rawReport.summary?.passed ?? 0}</strong></div><div class="card">Failed<strong class="fail">${rawReport.summary?.failed ?? 0}</strong></div><div class="card">Target p95<strong>${formatNumber(rawReport.metrics?.target_p95_latency_ms, "ms")}</strong></div></div><h2>Scenario results</h2><table><thead><tr><th>Scenario</th><th>Category</th><th>Status</th><th>Issues</th></tr></thead><tbody>${rows}</tbody></table></main></body></html>`;
+    downloadBlob(html, `${reportFileStem()}.html`, "text/html;charset=utf-8");
   }
 
   async function downloadCsv() {
@@ -424,7 +451,7 @@ function App() {
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = `${rawReport.run_id}.csv`;
+      link.download = `${reportFileStem()}.csv`;
       link.click();
       URL.revokeObjectURL(url);
     } catch (exportError) {
@@ -553,6 +580,7 @@ function App() {
             </button>
             <button className="button secondary" onClick={downloadReport}>Download JSON</button>
             <button className="button secondary" onClick={downloadCsv}>Download CSV</button>
+            <button className="button secondary" onClick={downloadHtml}>Download HTML</button>
             <button className="button secondary" onClick={validateCurrentReport}>Validate</button>
             <button className="button secondary theme-toggle" onClick={() => setTheme((current) => current === "dark" ? "light" : "dark")} aria-pressed={theme === "light"}>{theme === "dark" ? "Light mode" : "Dark mode"}</button>
             <a className="button secondary" href={API_DOCS_URL} target="_blank" rel="noreferrer">API docs</a>
