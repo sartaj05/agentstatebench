@@ -1,5 +1,7 @@
 # AgentStateBench
 
+For a fresh GitHub clone, use the complete [README setup guide](README_SETUP.md).
+
 Open-source reliability and portability testing for stateful AI agents.
 
 AgentStateBench runs the same scenarios against a source agent and a target agent, optionally migrates selected state, and reports differences in memory, behavior, permissions, tools, and performance. The first release is deliberately local and deterministic so the benchmark flow can be developed without credentials or paid services.
