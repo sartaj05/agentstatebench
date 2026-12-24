@@ -262,6 +262,29 @@ def test_run_job_can_be_cancelled() -> None:
     assert response.json()["status"] in {"cancelled", "completed", "running"}
 
 
+def test_run_job_exposes_retry_attempts_and_can_be_retried() -> None:
+    client = TestClient(create_app("examples/local-benchmark.json"))
+    job = client.post(
+        "/api/runs/jobs",
+        json={"scenario_ids": ["memory-recall"], "retries": 2},
+    ).json()
+
+    assert job["max_attempts"] == 3
+    assert job["request"]["retries"] == 2
+    current = job
+    for _ in range(50):
+        if current["status"] == "completed":
+            break
+        time.sleep(0.01)
+        current = client.get(f"/api/runs/jobs/{job['job_id']}").json()
+
+    retried = client.post(f"/api/runs/jobs/{job['job_id']}/retry")
+
+    assert current["status"] == "completed"
+    assert retried.status_code == 202
+    assert retried.json()["job_id"] != job["job_id"]
+
+
 def test_run_jobs_can_be_listed() -> None:
     client = TestClient(create_app("examples/local-benchmark.json"))
     job = client.post("/api/runs/jobs", json={"scenario_ids": ["memory-recall"]}).json()

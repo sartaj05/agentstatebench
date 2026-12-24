@@ -56,6 +56,7 @@ class RunRequest(BaseModel):
     excluded_tags: list[str] = Field(default_factory=list)
     dry_run_migration: bool = False
     repeat: int = Field(default=1, ge=1)
+    retries: int = Field(default=0, ge=0, le=3)
     isolate_scenarios: bool = False
     fail_fast: bool = False
 
@@ -151,6 +152,9 @@ class RunJobResponse(BaseModel):
     run_id: str | None = None
     report: dict[str, Any] | None = None
     error: str | None = None
+    request: dict[str, Any] | None = None
+    attempt: int = 1
+    max_attempts: int = 1
 
 
 class RunJobListResponse(BaseModel):
@@ -212,6 +216,9 @@ class RunJob:
     current_scenario: str | None = None
     report: dict[str, Any] | None = None
     error: str | None = None
+    request: dict[str, Any] | None = None
+    attempt: int = 1
+    max_attempts: int = 1
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -222,6 +229,9 @@ class RunJob:
             "run_id": self.report.get("run_id") if self.report else None,
             "report": self.report,
             "error": self.error,
+            "request": self.request,
+            "attempt": self.attempt,
+            "max_attempts": self.max_attempts,
         }
 
 
@@ -274,6 +284,9 @@ class ApiState:
                     current_scenario=data.get("current_scenario"),
                     report=data.get("report"),
                     error=error,
+                    request=data.get("request"),
+                    attempt=data.get("attempt", 1),
+                    max_attempts=data.get("max_attempts", 1),
                 )
                 self.jobs[job.job_id] = job
                 if status != data["status"]:
@@ -794,52 +807,79 @@ def create_app(
     @app.post("/api/runs/jobs", status_code=202, response_model=RunJobResponse)
     def start_run_job(request: RunRequest) -> dict[str, Any]:
         path, benchmark_config, selected = _prepare_run(request, state)
-        job = RunJob(job_id=uuid4().hex)
+        job = RunJob(
+            job_id=uuid4().hex,
+            request=request.model_dump(),
+            max_attempts=request.retries + 1,
+        )
         state.add_job(job)
 
         def worker() -> None:
-            if state.get_job(job.job_id).status == "cancelled":
-                return
-            state.update_job(job.job_id, status="running")
-            completed = 0
             total = max(len(selected) * request.repeat, 1)
+            for attempt in range(1, job.max_attempts + 1):
+                current_job = state.get_job(job.job_id)
+                if current_job is None or current_job.status == "cancelled":
+                    return
+                state.update_job(
+                    job.job_id,
+                    status="running",
+                    attempt=attempt,
+                    progress=0,
+                    current_scenario="Starting attempt",
+                    error=None,
+                )
+                completed = 0
 
-            def on_scenario(scenario, _comparison) -> None:
-                nonlocal completed
-                if state.get_job(job.job_id).status == "cancelled":
-                    raise RunCancelled()
-                completed += 1
-                state.update_job(
-                    job.job_id,
-                    progress=min(round(completed / total * 100), 99),
-                    current_scenario=scenario.id,
-                )
+                def on_scenario(scenario, _comparison) -> None:
+                    nonlocal completed
+                    current_job = state.get_job(job.job_id)
+                    if current_job is None or current_job.status == "cancelled":
+                        raise RunCancelled()
+                    completed += 1
+                    state.update_job(
+                        job.job_id,
+                        progress=min(round(completed / total * 100), 99),
+                        current_scenario=scenario.id,
+                    )
 
-            try:
-                report_data = _execute_run(
-                    request,
-                    path,
-                    benchmark_config,
-                    selected,
-                    on_scenario=on_scenario,
-                )
-                state.remember(report_data)
-                state.update_job(
-                    job.job_id,
-                    status="completed",
-                    progress=100,
-                    current_scenario=None,
-                    report=report_data,
-                )
-            except RunCancelled:
-                state.update_job(job.job_id, status="cancelled", current_scenario=None)
-            except Exception as exc:  # pragma: no cover - exercised through failure responses
-                state.update_job(
-                    job.job_id,
-                    status="failed",
-                    current_scenario=None,
-                    error=f"{type(exc).__name__}: {exc}",
-                )
+                try:
+                    report_data = _execute_run(
+                        request,
+                        path,
+                        benchmark_config,
+                        selected,
+                        on_scenario=on_scenario,
+                    )
+                    state.remember(report_data)
+                    state.update_job(
+                        job.job_id,
+                        status="completed",
+                        progress=100,
+                        current_scenario=None,
+                        report=report_data,
+                    )
+                    return
+                except RunCancelled:
+                    state.update_job(job.job_id, status="cancelled", current_scenario=None)
+                    return
+                except Exception as exc:  # pragma: no cover - exercised through failure responses
+                    if attempt < job.max_attempts:
+                        state.update_job(
+                            job.job_id,
+                            status="retrying",
+                            current_scenario=None,
+                            error=(
+                                f"{type(exc).__name__}: {exc}; "
+                                f"retrying attempt {attempt + 1}"
+                            ),
+                        )
+                        continue
+                    state.update_job(
+                        job.job_id,
+                        status="failed",
+                        current_scenario=None,
+                        error=f"{type(exc).__name__}: {exc}",
+                    )
 
         state.submit_job(worker)
         return job.to_dict()
@@ -850,6 +890,21 @@ def create_app(
         if job is None:
             raise HTTPException(status_code=404, detail=f"Unknown run job: {job_id}")
         return job.to_dict()
+
+    @app.post("/api/runs/jobs/{job_id}/retry", status_code=202, response_model=RunJobResponse)
+    def retry_run_job(job_id: str) -> dict[str, Any]:
+        job = state.get_job(job_id)
+        if job is None:
+            raise HTTPException(status_code=404, detail=f"Unknown run job: {job_id}")
+        if job.status in {"queued", "running", "retrying"}:
+            raise HTTPException(status_code=409, detail="Run job is already active")
+        if not job.request:
+            raise HTTPException(status_code=400, detail="Run job has no stored request to retry")
+        try:
+            request = RunRequest.model_validate(job.request)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        return start_run_job(request)
 
     @app.get("/api/runs/jobs/{job_id}/events")
     async def stream_run_job(job_id: str) -> StreamingResponse:
